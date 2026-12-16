@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta name="description" content="Device Tycoon — build a device empire from a workbench to an orbital foundry" />
+  <meta name="theme-color" content="#0f1220" />
+  <title>Device Tycoon</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="boot" class="boot">Loading simulation…</div>
+  <div id="newco" class="modal hidden">
+    <div class="modal-box">
+      <h2>Found your company</h2>
+      <p class="muted">You have $250,000 and one small workbench. Name your company and start building.</p>
+      <input id="co-name" maxlength="24" placeholder="Company name" />
+      <button id="co-start" class="btn accent">Start company</button>
+    </div>
+  </div>
+  <div id="app" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand">📱 <span id="sb-name">Device Tycoon</span></div>
+      <nav id="nav"></nav>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="stat" id="tb-date"></div>
+        <div class="stat">💵 <span id="tb-cash"></span></div>
+        <div class="stat">📊 Valuation <span id="tb-val"></span></div>
+        <div class="stat">⭐ <span id="tb-rep"></span></div>
+        <div class="speed">
+          <button data-speed="0" title="Pause">⏸</button>
+          <button data-speed="1" class="on" title="Normal">▶</button>
+          <button data-speed="2" title="Fast">▶▶</button>
+          <button data-speed="5" title="Very fast">▶▶▶</button>
+        </div>
+      </header>
+      <div id="page" class="page"></div>
+    </main>
+  </div>
+  <div id="toasts"></div>
+  <script src="data.js"></script>
+  <script src="save.js"></script>
+  <script src="engine.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
