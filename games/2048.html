@@ -34,7 +34,7 @@
     }
   </style>
 </head>
-<body>
+<body data-leaderboard="2048">
   <div class="game-shell">
     <h1>🔢 2048 <a href="../index.html">← Arcade</a></h1>
     <div class="statusbar">
@@ -44,6 +44,8 @@
     <div class="board" id="board"></div>
     <p style="color: var(--muted); margin-top: 0.75rem;">Arrow keys or swipe to slide tiles.</p>
   </div>
+
+  <div id="leaderboard" class="lb-panel"></div>
 
   <div class="overlay" id="overlay">
     <h2 id="overlay-title">Game Over</h2>
@@ -152,6 +154,7 @@ function end(title, finalScore) {
   overlayTitle.textContent = title;
   overlayText.textContent = 'Score: ' + finalScore;
   overlay.classList.remove('hidden');
+  if (window.Leaderboard) window.Leaderboard.offer(finalScore);
 }
 
 document.addEventListener('keydown', e => {
@@ -178,5 +181,6 @@ overlayBtn.addEventListener('click', () => {
 
 reset();
 </script>
+  <script src="leaderboard.js"></script>
 </body>
 </html>

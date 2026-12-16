@@ -6,7 +6,7 @@
   <title>Breakout</title>
   <link rel="stylesheet" href="../style.css" />
 </head>
-<body>
+<body data-leaderboard="breakout">
   <div class="game-shell">
     <h1>🕹️ Breakout <a href="../index.html">← Arcade</a></h1>
     <div class="statusbar">
@@ -17,6 +17,8 @@
     <canvas id="board" width="480" height="360"></canvas>
     <p style="color: var(--muted); margin-top: 0.75rem;">Move the mouse or use ← → to control the paddle.</p>
   </div>
+
+  <div id="leaderboard" class="lb-panel"></div>
 
   <div class="overlay" id="overlay">
     <h2 id="overlay-title">Breakout</h2>
@@ -79,7 +81,7 @@ function update() {
   if (ball.y - ball.r > canvas.height) {
     lives--;
     livesEl.textContent = lives;
-    if (lives <= 0) return end('Game Over', 'Score: ' + score);
+    if (lives <= 0) return end('Game Over', score);
     resetBall();
   }
 
@@ -98,7 +100,7 @@ function update() {
 
   if (bricks.every(b => !b.alive)) {
     const finalScore = score;
-    return end('You win! 🎉', 'Score: ' + finalScore);
+    return end('You win! 🎉', finalScore);
   }
 
   draw();
@@ -132,13 +134,14 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') { e.preventDefault(); paddle.x = Math.min(paddle.x + 24, canvas.width - paddle.w); }
 });
 
-function end(title, text) {
+function end(title, finalScore) {
   playing = false;
   cancelAnimationFrame(raf);
   overlayTitle.textContent = title;
-  overlayText.textContent = text;
+  overlayText.textContent = 'Score: ' + finalScore;
   overlayBtn.textContent = 'Play again';
   overlay.classList.remove('hidden');
+  if (window.Leaderboard) window.Leaderboard.offer(finalScore);
 }
 
 overlayBtn.addEventListener('click', () => {
@@ -150,5 +153,6 @@ overlayBtn.addEventListener('click', () => {
 reset();
 draw();
 </script>
+  <script src="leaderboard.js"></script>
 </body>
 </html>

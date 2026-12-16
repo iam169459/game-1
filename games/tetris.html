@@ -6,7 +6,7 @@
   <title>Tetris</title>
   <link rel="stylesheet" href="../style.css" />
 </head>
-<body>
+<body data-leaderboard="tetris">
   <div class="game-shell">
     <h1>🧱 Tetris <a href="../index.html">← Arcade</a></h1>
     <div class="statusbar">
@@ -17,6 +17,8 @@
     <canvas id="board" width="300" height="600"></canvas>
     <p style="color: var(--muted); margin-top: 0.75rem;">← → move · ↑ rotate · ↓ soft drop · Space pauses</p>
   </div>
+
+  <div id="leaderboard" class="lb-panel"></div>
 
   <div class="overlay" id="overlay">
     <h2 id="overlay-title">Tetris</h2>
@@ -154,6 +156,7 @@ function gameOver() {
   overlayText.textContent = 'Score: ' + score;
   overlayBtn.textContent = 'Play again';
   overlay.classList.remove('hidden');
+  if (window.Leaderboard) window.Leaderboard.offer(score);
 }
 
 overlayBtn.addEventListener('click', () => {
@@ -167,5 +170,6 @@ current = spawnPiece();
 pos = {x: 3, y: 0};
 draw();
 </script>
+  <script src="leaderboard.js"></script>
 </body>
 </html>

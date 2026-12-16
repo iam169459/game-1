@@ -6,7 +6,7 @@
   <title>Snake</title>
   <link rel="stylesheet" href="../style.css" />
 </head>
-<body>
+<body data-leaderboard="snake">
   <div class="game-shell">
     <h1>🐍 Snake <a href="../index.html">← Arcade</a></h1>
     <div class="statusbar">
@@ -16,6 +16,8 @@
     <canvas id="board" width="420" height="420"></canvas>
     <p style="color: var(--muted); margin-top: 0.75rem;">Arrow keys or swipe to steer. Space pauses.</p>
   </div>
+
+  <div id="leaderboard" class="lb-panel"></div>
 
   <div class="overlay" id="overlay">
     <h2 id="overlay-title">Snake</h2>
@@ -132,6 +134,7 @@ function gameOver() {
   overlayText.textContent = 'Score: ' + score;
   overlayBtn.textContent = 'Play again';
   overlay.classList.remove('hidden');
+  if (window.Leaderboard) window.Leaderboard.offer(score);
 }
 
 overlayBtn.addEventListener('click', () => {
@@ -145,5 +148,6 @@ overlayBtn.addEventListener('click', () => {
 reset();
 draw();
 </script>
+  <script src="leaderboard.js"></script>
 </body>
 </html>
