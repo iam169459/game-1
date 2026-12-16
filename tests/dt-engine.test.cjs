@@ -519,6 +519,51 @@ check('v4→v5: OS gains full device compat', Array.isArray(migOs.compat) && mig
 check('v4→v5: osLicenses initialized', Array.isArray(E.state.osLicenses));
 check('v4→v5: version bumped to current', E.state.meta.version === D.SAVE_VERSION, 'v' + E.state.meta.version);
 
+// P5 — migration v5 → v6: cooling tech default
+E.newGame('Mig6', 0, 'standard');
+E.setSpeed(0);
+delete E.state.tech.cooling;
+E.saveTo(2);
+const raw6 = JSON.parse(global.localStorage.getItem('dtc-slot-2'));
+raw6.meta.version = 5;
+global.localStorage.setItem('dtc-slot-2', JSON.stringify(raw6));
+E.loadFrom(2);
+check('v5→v6: cooling tech defaulted to 1', E.state.tech.cooling === 1);
+check('v5→v6: version bumped to current', E.state.meta.version === D.SAVE_VERSION, 'v' + E.state.meta.version);
+
+console.log('== P5: research expansion ==');
+E.newGame('ResCo', 0, 'standard');
+const RS = E.state;
+check('P5: only tier-1 cooling components at start', !E.availableComponents('cooling').some(c => ['k_3', 'k_4', 'k_5'].includes(c.id)));
+check('P5: cooling research branch available', E.researchState('cool1') === 'available');
+check('P5: cooling research starts', E.startResearch('cool1').ok);
+E.startResearch('ai1');
+RS.money = Math.max(RS.money, 400000);
+const rushC1 = E.rushResearch('cool1');
+E.tickProjects();
+check('P5: rushed cooling research done', rushC1.ok && E.researchState('cool1') === 'done');
+check('P5: cooling tier 2 unlocked by research', E.availableComponents('cooling').some(c => c.id === 'k_3') && RS.tech.cooling >= 2);
+check('P5: cooling tier 3 still locked', !E.availableComponents('cooling').some(c => c.id === 'k_4'));
+// staff requirements
+check('P5: staff requirement blocks research', (() => { const r = E.startResearch('cool2'); return !r.ok && /Engineer/.test(r.error); })(), 'blocked with 0 engineers');
+RS.employees.push({ id: 'eng_a', name: 'Eng A', role: 'engineer', skill: 50, exp: 1, salary: 4600, satisfaction: 80 });
+check('P5: research allowed once staff minimum met', E.startResearch('cool2').ok);
+RS.money = Math.max(RS.money, 400000);
+const ai1Proj = RS.research.active.find(p => p.id === 'ai1');
+const expectedRushCost = Math.ceil(ai1Proj.points - ai1Proj.progress) * 250;
+const rushBefore = RS.money;
+const rush = E.rushResearch('ai1');
+check('P5: rush completes research instantly', rush.ok && rush.cost === expectedRushCost && RS.money === rushBefore - rush.cost, 'cost $' + (rush.cost || 0));
+E.tickProjects();
+check('P5: rushed research marked done', E.researchState('ai1') === 'done');
+check('P5: ai2 locked by staff (needs 2 researchers)', (() => { const r = E.startResearch('ai2'); return !r.ok && /Researcher/.test(r.error); })());
+RS.employees.push({ id: 'res_a', name: 'Res A', role: 'researcher', skill: 50, exp: 1, salary: 5200, satisfaction: 80 });
+check('P5: one researcher still not enough', (() => { const r = E.startResearch('ai2'); return !r.ok && /Researcher/.test(r.error); })());
+RS.employees.push({ id: 'res_b', name: 'Res B', role: 'researcher', skill: 50, exp: 1, salary: 5200, satisfaction: 80 });
+check('P5: ai2 starts once researchers hired', E.startResearch('ai2').ok);
+check('P5: rush rejects non-active node', !E.rushResearch('cool3').ok);
+
+
 function fmt(n) { return Math.round(n).toLocaleString(); }
 
 console.log('');

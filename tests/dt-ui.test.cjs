@@ -135,6 +135,21 @@ try {
 } catch (e) { check('os lab interactions', false, e.message); }
 
 try {
+  UI.nav('research');
+  const rv = window.document.getElementById('dt-view').innerHTML;
+  check('cooling category in research tree', rv.includes('COOLING'));
+  check('staff requirements shown in tree', rv.includes('Needs'));
+  s.money = Math.max(s.money, 100000);
+  check('cooling research starts', E.startResearch('cool1').ok);
+  UI.nav('research');
+  check('rush button on active research', window.document.getElementById('dt-view').innerHTML.includes('Rush'));
+  s.money = Math.max(s.money, 100000);
+  UI.rushResearch('cool1');
+  E.tickProjects();
+  check('rush completes research from UI', E.researchState('cool1') === 'done');
+} catch (e) { check('research interactions', false, e.message); }
+
+try {
   UI.nav('market');
   UI.marketTab = 'console';
   UI.render(true);

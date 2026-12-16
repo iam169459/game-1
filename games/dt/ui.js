@@ -707,18 +707,22 @@
   UI.views.research = function () {
     const s = E.state;
     const rp = E.researchPointsPerDay();
+    const staffLine = (n) => n.staff ? Object.entries(n.staff).map(([role, min]) => `${min}× ${D.EMPLOYEE_ROLES[role].name}`).join(', ') : '';
     const cats = [...new Set(D.RESEARCH.map(n => n.cat))];
     const active = s.research.active.map(p => {
       const node = D.RESEARCH.find(n => n.id === p.id);
-      return `<div class="dt-row-mini"><span>🔬 ${esc(node.name)}</span>${bar(p.progress / p.points * 100)}</div>`;
+      const rushCost = Math.ceil(node.points - p.progress) * 250;
+      return `<div class="dt-row-mini"><span>🔬 ${esc(node.name)}</span><span style="flex:1">${bar(p.progress / node.points * 100)}</span><button class="dt-btn" onclick="DT_UI.rushResearch('${node.id}')">⚡ Rush ${fmtM(rushCost)}</button></div>`;
     }).join('');
     const grid = cats.map(cat => `
       <div class="dt-research-cat"><div class="dt-nav-group-label">${cat.toUpperCase()}</div>
       ${D.RESEARCH.filter(n => n.cat === cat).map(n => {
         const st = E.researchState(n.id);
         const tech = n.tech ? Object.values(n.tech)[0] : null;
+        const staff = staffLine(n);
         return `<div class="dt-card dt-research-node ${st}">
           <div><strong>${esc(n.name)}</strong><div class="dt-muted dt-small">${n.points} RP · ${fmtM(n.money)}${tech ? ' · unlocks ' + cat + ' tier ' + tech : ''}</div>
+          ${staff ? `<div class="dt-muted dt-small">👥 Needs ${staff}</div>` : ''}
           ${st === 'locked' ? `<div class="dt-muted dt-small">Requires: ${n.req.map(r => esc(D.RESEARCH.find(x => x.id === r).name)).join(', ')}</div>` : ''}</div>
           <div>${st === 'done' ? '<span class="dt-ok">✅</span>' : st === 'active' ? bar((s.research.active.find(p => p.id === n.id).progress / n.points) * 100, '#4dd7fa') : st === 'available' ? `<button class="dt-btn" onclick="DT_UI.doResearch('${n.id}')">Start</button>` : '<span class="dt-muted">🔒</span>'}</div>
         </div>`;
@@ -727,10 +731,18 @@
       <div class="dt-cards">
         ${statCard('Research output', rp.total.toFixed(1) + ' RP/day', 'Engineers & researchers')}
         ${statCard('Unlocked', s.research.unlocked.length + ' / ' + D.RESEARCH.length, 'technologies')}
+        ${statCard('Cooling tech', 'Tier ' + (s.tech.cooling || 1), 'gates cooling components')}
       </div>
       ${s.research.active.length ? sectionTitle('Active research') + '<div class="dt-card">' + active + '</div>' : ''}
       ${sectionTitle('Technology tree')}
       <div class="dt-grid-2">${grid}</div>`;
+  };
+
+  UI.rushResearch = function (nodeId) {
+    const r = E.rushResearch(nodeId);
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    else UI.toast('⚡', 'Research rushed', 'success');
+    UI.render(true);
   };
 
   UI.doResearch = function (id) {

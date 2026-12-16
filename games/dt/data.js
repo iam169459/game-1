@@ -3,7 +3,7 @@
 
   const DATA = {};
 
-  DATA.SAVE_VERSION = 5;
+  DATA.SAVE_VERSION = 6;
 
   DATA.MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -96,7 +96,8 @@
     C('cooling', 'k_1', 'Passive Heat Sink', 6, 20, 44, 28),
     C('cooling', 'k_2', 'Copper Heat Pipe', 15, 45, 56, 42),
     C('cooling', 'k_3', 'Vapor Chamber', 30, 70, 70, 56),
-    C('cooling', 'k_4', 'Liquid Loop', 58, 92, 84, 70)
+    C('cooling', 'k_4', 'Liquid Loop', 58, 92, 84, 70),
+    C('cooling', 'k_5', 'Dual-Chamber Liquid Loop', 95, 99, 94, 82)
   ];
 
   DATA.COMPONENT_TIERS = {
@@ -108,7 +109,7 @@
     camera: { 1: ['c_1', 'c_2'], 2: ['c_3'], 3: ['c_4'] },
     materials: { 1: ['m_1', 'm_2'], 2: ['m_3'], 3: ['m_4'] },
     connectivity: { 1: ['w_1', 'w_2'], 2: ['w_3'], 3: ['w_4'] },
-    cooling: { 1: ['k_1', 'k_2'], 2: ['k_3'], 3: ['k_4'] }
+    cooling: { 1: ['k_1', 'k_2'], 2: ['k_3'], 3: ['k_4'], 4: ['k_5'] }
   };
 
   DATA.CPU_ARCHS = [
@@ -132,8 +133,8 @@
 
   DATA.RESEARCH = [
     { id: 'proc1', cat: 'processor', name: '64-bit Architecture', points: 90, money: 15000, req: [], tech: { processor: 2 } },
-    { id: 'proc2', cat: 'processor', name: 'Advanced Fabrication', points: 240, money: 45000, req: ['proc1'], tech: { processor: 3 } },
-    { id: 'proc3', cat: 'processor', name: '3 nm Process', points: 600, money: 140000, req: ['proc2'], tech: { processor: 4 } },
+    { id: 'proc2', cat: 'processor', name: 'Advanced Fabrication', points: 240, money: 45000, req: ['proc1'], tech: { processor: 3 }, staff: { engineer: 2 } },
+    { id: 'proc3', cat: 'processor', name: '3 nm Process', points: 600, money: 140000, req: ['proc2'], tech: { processor: 4 }, staff: { engineer: 3, researcher: 1 } },
     { id: 'bat1', cat: 'battery', name: 'Fast Charging', points: 80, money: 12000, req: [], tech: { battery: 2 } },
     { id: 'bat2', cat: 'battery', name: 'Silicon Anode', points: 220, money: 40000, req: ['bat1'], tech: { battery: 3 } },
     { id: 'bat3', cat: 'battery', name: 'Solid-State Cells', points: 560, money: 130000, req: ['bat2'], tech: { battery: 4 } },
@@ -148,15 +149,18 @@
     { id: 'wifi3', cat: 'connectivity', name: 'Satellite Link', points: 540, money: 150000, req: ['wifi2'], tech: { connectivity: 4 } },
     { id: 'mat1', cat: 'materials', name: 'Aluminium Unibody', points: 70, money: 11000, req: [], tech: { materials: 2 } },
     { id: 'mat2', cat: 'materials', name: 'Glass-Ceramic', points: 200, money: 38000, req: ['mat1'], tech: { materials: 3 } },
-    { id: 'mat3', cat: 'materials', name: 'Titanium Alloy', points: 480, money: 110000, req: ['mat2'], tech: { materials: 4 } },
+    { id: 'mat3', cat: 'materials', name: 'Titanium Alloy', points: 480, money: 110000, req: ['mat2'], tech: { materials: 4 }, staff: { engineer: 1 } },
+    { id: 'cool1', cat: 'cooling', name: 'Heat Pipe Engineering', points: 90, money: 14000, req: [], tech: { cooling: 2 } },
+    { id: 'cool2', cat: 'cooling', name: 'Vapor Chamber Design', points: 260, money: 48000, req: ['cool1'], tech: { cooling: 3 }, staff: { engineer: 1 } },
+    { id: 'cool3', cat: 'cooling', name: 'Liquid Cooling Systems', points: 560, money: 125000, req: ['cool2'], tech: { cooling: 4 }, staff: { engineer: 2, researcher: 1 } },
     { id: 'mfg1', cat: 'manufacturing', name: 'Lean Production', points: 90, money: 18000, req: [], mods: { productionEff: 0.1 } },
     { id: 'mfg2', cat: 'manufacturing', name: 'Line Automation', points: 260, money: 55000, req: ['mfg1'], mods: { productionEff: 0.15, defectCut: 0.3 } },
     { id: 'mfg3', cat: 'manufacturing', name: 'Lights-Out Factory', points: 580, money: 140000, req: ['mfg2'], mods: { productionEff: 0.2, defectCut: 0.4 } },
     { id: 'os1', cat: 'os', name: 'Kernel Tuning', points: 80, money: 12000, req: [], mods: { osQuality: 8 } },
-    { id: 'os2', cat: 'os', name: 'AI Assistant', points: 260, money: 48000, req: ['os1'], mods: { osQuality: 10, deviceAppeal: 4 } },
-    { id: 'os3', cat: 'os', name: 'Cross-Platform Layer', points: 520, money: 95000, req: ['os2'], mods: { osQuality: 12, deviceAppeal: 6 } },
+    { id: 'os2', cat: 'os', name: 'AI Assistant', points: 260, money: 48000, req: ['os1'], mods: { osQuality: 10, deviceAppeal: 4 }, staff: { programmer: 2 } },
+    { id: 'os3', cat: 'os', name: 'Cross-Platform Layer', points: 520, money: 95000, req: ['os2'], mods: { osQuality: 12, deviceAppeal: 6 }, staff: { programmer: 3 } },
     { id: 'ai1', cat: 'ai', name: 'AI R&D Pipeline', points: 120, money: 22000, req: [], mods: { researchSpeed: 0.2 } },
-    { id: 'ai2', cat: 'ai', name: 'Generative Design', points: 320, money: 70000, req: ['ai1'], mods: { designerEffect: 0.35 } },
+    { id: 'ai2', cat: 'ai', name: 'Generative Design', points: 320, money: 70000, req: ['ai1'], mods: { designerEffect: 0.35 }, staff: { researcher: 2 } },
     { id: 'ai3', cat: 'ai', name: 'Autonomous Ops', points: 700, money: 180000, req: ['ai2'], mods: { researchSpeed: 0.3, productionEff: 0.1 } },
     { id: 'opt1', cat: 'optimization', name: 'Thermal Design', points: 100, money: 16000, req: [], mods: { devicePerf: 5 } },
     { id: 'opt2', cat: 'optimization', name: 'Power Management', points: 220, money: 34000, req: ['opt1'], mods: { devicePerf: 5, batteryEff: 10 } },

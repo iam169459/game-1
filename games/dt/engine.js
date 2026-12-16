@@ -30,7 +30,7 @@
       money: diff.money,
       reputation: 25,
       competitorSpeed: diff.competitorSpeed,
-      tech: { processor: 1, battery: 1, display: 1, camera: 1, materials: 1, connectivity: 1 },
+      tech: { processor: 1, battery: 1, display: 1, camera: 1, materials: 1, connectivity: 1, cooling: 1 },
       mods: { productionEff: 0, defectCut: 0, osQuality: 0, deviceAppeal: 0, devicePerf: 0, batteryEff: 0, researchSpeed: 0, designerEffect: 0, componentDiscount: 0, marketingEffect: 0, unlockRegionDiscount: 0 },
       designs: [],
       designProjects: [],
@@ -815,12 +815,32 @@
     const node = DATA.RESEARCH.find(n => n.id === nodeId);
     const st = engine.researchState(nodeId);
     if (st !== 'available') return { ok: false, error: 'Not available' };
+    if (node.staff) {
+      for (const [role, min] of Object.entries(node.staff)) {
+        const have = s.employees.filter(e => e.role === role).length;
+        if (have < min) return { ok: false, error: `Requires ${min} ${DATA.EMPLOYEE_ROLES[role].name}${min > 1 ? 's' : ''} (have ${have})` };
+      }
+    }
     if (s.money < node.money) return { ok: false, error: 'Not enough money' };
     s.money -= node.money;
     s.finance.monthRnD += node.money;
     s.research.active.push({ id: nodeId, progress: 0, points: node.points });
     engine.notify('🔬', `Research started: ${node.name}`, 'info');
     return { ok: true };
+  };
+
+  engine.rushResearch = function (nodeId) {
+    const s = engine.state;
+    const proj = s.research.active.find(p => p.id === nodeId);
+    if (!proj) return { ok: false, error: 'Not in progress' };
+    const remaining = Math.ceil(proj.points - proj.progress);
+    const cost = remaining * 250;
+    if (s.money < cost) return { ok: false, error: `Rush costs $${cost.toLocaleString()}` };
+    s.money -= cost;
+    s.finance.monthRnD += cost;
+    proj.progress = proj.points;
+    engine.notify('⚡', `Research rushed: ${DATA.RESEARCH.find(n => n.id === nodeId).name} (−$${cost.toLocaleString()})`, 'info');
+    return { ok: true, cost };
   };
 
   engine.completeResearch = function (nodeId) {
@@ -1205,6 +1225,10 @@
         for (const os of (d.osReleases || [])) os.compat = Array.isArray(os.compat) && os.compat.length ? os.compat : allTypes.slice();
         for (const proj of (d.osProjects || [])) proj.compat = Array.isArray(proj.compat) && proj.compat.length ? proj.compat : allTypes.slice();
         d.osLicenses = Array.isArray(d.osLicenses) ? d.osLicenses : [];
+      },
+      5: (d) => {
+        d.tech = d.tech || {};
+        d.tech.cooling = d.tech.cooling || 1;
       }
     };
     while (v < DATA.SAVE_VERSION) {
