@@ -98,6 +98,17 @@ try {
 } catch (e) { check('design studio interactions', false, e.message); }
 
 try {
+  UI.nav('chips');
+  check('chip lab has family input', !!window.document.getElementById('dt-chip-family'));
+  check('chip lab has GPU selector', !!window.document.getElementById('dt-chip-gpu'));
+  s.money = Math.max(s.money, 500000);
+  window.document.getElementById('dt-chip-name').value = 'UIChip';
+  window.document.getElementById('dt-chip-family').value = 'UIFam';
+  UI.startChip();
+  check('chip project started from UI with family', s.chipProjects.some(p => p.name === 'UIChip' && p.family === 'UIFam'));
+} catch (e) { check('chip lab interactions', false, e.message); }
+
+try {
   UI.nav('market');
   UI.marketTab = 'console';
   UI.render(true);

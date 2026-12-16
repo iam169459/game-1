@@ -131,16 +131,46 @@ check('new component tier unlocked', E.availableComponents('processor').some(c =
 check('mod research applied (none on proc1) & tree progression possible', E.researchState('proc2') === 'available');
 
 console.log('== Phase 3: processor development ==');
-const chipR = E.startChipProject('Fusion X1', 'arm', 6, 2.8, 'n12');
+const chipDays1 = Math.round((25 + 6 * 2 + (4 - 2) * 8 + 1 * 4));
+const chipR = E.startChipProject('Fusion X1', 'arm', 6, 2.8, 'n12', 'integrated', 'Fusion');
 check('chip project started', chipR.ok, 'cost $' + (600000 - E.state.money > 0 ? 'ok' : 'ok'));
+check('P3: family reuse shortens future chip projects', E.state.chipProjects[0].days === chipDays1, `${E.state.chipProjects[0].days} vs base ${chipDays1}`);
 let chipDone = false;
-for (let i = 0; i < 200 && !chipDone; i++) { E.tickProjects(); if (E.state.chips.length) chipDone = true; }
+for (let i = 0; i < 300 && !chipDone; i++) { E.tickProjects(); if (E.state.chips.length >= 1) chipDone = true; }
 check('chip development completes', chipDone);
+E.state.money = Math.max(E.state.money, 600000);
+E.startChipProject('Fusion X2', 'arm', 6, 2.8, 'n12', 'integrated', 'Fusion');
+check('P3: second chip in family has shorter dev time', E.state.chipProjects.some(p => p.name === 'Fusion X2' && p.days < chipDays1), (E.state.chipProjects.find(p => p.name === 'Fusion X2') || {}).days + ' < ' + chipDays1);
+let chip2Done = false;
+for (let i = 0; i < 300 && !chip2Done; i++) { E.tickProjects(); if (E.state.chips.length >= 2) chip2Done = true; }
+check('P3: family second chip completes', chip2Done);
 check('custom chip available as component', E.availableComponents('processor').some(c => c.id.startsWith('chip:')));
 const chip = E.state.chips[0];
 check('chip stats derived from config', chip.perf > 10 && chip.efficiency > 10, `perf ${chip.perf} eff ${chip.efficiency}`);
+check('P3: chip carries gpu/heat/complexity/family', chip.gpu >= 30 && chip.heat > 0 && chip.complexity >= 1 && chip.complexity <= 10 && chip.family === 'Fusion', `gpu ${chip.gpu}, heat ${chip.heat}, cx ${chip.complexity}`);
 const perfWithChip = E.computeDesign('smartphone', { ...parts2, processor: 'chip:' + chip.id });
 check('custom chip influences device performance', perfWithChip && perfWithChip.perf !== stats2.perf, 'perf ' + perfWithChip.perf + ' vs ' + stats2.perf);
+
+console.log('== P3: heat, throttling & GPU gating ==');
+E.state.tech.processor = 1;
+const gated = E.startChipProject('GatedChip', 'arm', 4, 2.4, 'n28', 'halo', 'Gated');
+check('P3: halo GPU gated by processor research', !gated.ok && /research/i.test(gated.error), gated.error || 'allowed');
+E.state.tech.processor = 4;
+E.state.money = Math.max(E.state.money, 1200000);
+const hotR = E.startChipProject('Inferno X1', 'x86', 16, 3.8, 'n28', 'halo', 'Inferno');
+check('P3: hot flagship chip project starts', hotR.ok);
+let hotDone = false;
+for (let i = 0; i < 300 && !hotDone; i++) { E.tickProjects(); if (E.state.chips.some(c => c.name === 'Inferno X1')) hotDone = true; }
+check('P3: hot chip completes', hotDone);
+const hot = E.state.chips.find(c => c.name === 'Inferno X1');
+check('P3: hot chip has high heat', hot.heat >= 90, 'heat ' + hot.heat);
+const hotSmart = E.computeDesign('smartphone', { ...parts2, processor: 'chip:' + hot.id });
+check('P3: hot chip throttles in fanless smartphone', hotSmart.throttle > 0, `throttle ${hotSmart.throttle}, perf ${hotSmart.perf}`);
+check('P3: GPU raises device appeal', hotSmart.appeal > stats2.appeal, `${hotSmart.appeal} > ${stats2.appeal}`);
+const hotLapCool = E.computeDesign('laptop', { ...lapBase, cooling: 'k_4', processor: 'chip:' + hot.id });
+const hotLapWeak = E.computeDesign('laptop', { ...lapBase, cooling: 'k_1', processor: 'chip:' + hot.id });
+check('P3: strong cooling throttles less than weak', hotLapCool.throttle < hotLapWeak.throttle, `${hotLapCool.throttle} < ${hotLapWeak.throttle}`);
+check('P3: weak cooling still throttles hot chip', hotLapWeak.throttle > 0, 'throttle ' + hotLapWeak.throttle);
 
 console.log('== Phase 4: OS development ==');
 const osR = E.startOsProject('TestOS', 60000, 'ui');
@@ -413,6 +443,19 @@ check('v2→v3: design gains model/generation/segment defaults', migDesign.model
 check('v2→v3: design gains appearance/colors defaults', migDesign.appearance === 'classic' && Array.isArray(migDesign.colors));
 check('v2→v3: designProjects initialized to empty array', Array.isArray(E.state.designProjects));
 check('v2→v3: version bumped to current', E.state.meta.version === D.SAVE_VERSION, 'v' + E.state.meta.version);
+
+// P2/P3 — migration v3 → v4: chip field defaults
+E.newGame('Mig4', 0, 'standard');
+E.setSpeed(0);
+E.state.chips.push({ id: 'chip_old', name: 'OldChip', arch: 'ARM', node: '12 nm', cores: 4, clock: 2.0, perf: 50, efficiency: 50, quality: 50, appeal: 45, unitCost: 30 });
+E.saveTo(2);
+const raw4 = JSON.parse(global.localStorage.getItem('dtc-slot-2'));
+raw4.meta.version = 3;
+global.localStorage.setItem('dtc-slot-2', JSON.stringify(raw4));
+E.loadFrom(2);
+const migChip = E.state.chips.find(c => c.name === 'OldChip');
+check('v3→v4: chip gains family/gpu/heat/complexity defaults', migChip.family === 'OldChip' && migChip.gpu != null && migChip.heat != null && migChip.complexity === 5, `gpu ${migChip.gpu}, heat ${migChip.heat}`);
+check('v3→v4: version bumped to current', E.state.meta.version === D.SAVE_VERSION, 'v' + E.state.meta.version);
 
 function fmt(n) { return Math.round(n).toLocaleString(); }
 

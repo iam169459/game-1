@@ -512,6 +512,7 @@
         <span>🎯 ${segCfg.name} segment <strong>demand ×${segCfg.demandMult}</strong></span>
         <span>⏳ Dev time <strong>≈ ${days} days</strong></span>
       </div>
+      ${stats.throttle > 0 ? `<p class="dt-muted dt-small" style="color:#ff8787">🌡️ Thermal throttling: −${stats.throttle} perf / −${Math.round(stats.throttle * 0.4)} quality — this chip runs too hot for this device's cooling. Improve the cooling component or pick a cooler chip.</p>` : ''}
       ${bar(value, value > 70 ? '#69db7c' : value > 45 ? '#ffd43b' : '#ff6b6b')}`;
   };
 
@@ -545,17 +546,27 @@
       const locked = n.tech > s.tech.processor + 1;
       return `<option value="${n.id}" ${locked ? 'disabled' : ''}>${n.name} ${locked ? '(needs fabrication research)' : ''}</option>`;
     }).join('');
-    const active = s.chipProjects.map(p => `<div class="dt-card dt-row"><div><strong>${esc(p.name)}</strong><div class="dt-muted dt-small">${D.CPU_ARCHS.find(a => a.id === p.archId).name} · ${p.cores} cores · ${p.clock} GHz · ${D.CPU_NODES.find(n => n.id === p.nodeId).name}</div></div><div style="flex:1;max-width:220px">${bar(p.progress / p.days * 100, '#4dd7fa')}<span class="dt-muted dt-small">${p.days - p.progress} days left</span></div></div>`).join('');
-    const chips = s.chips.map(c => `<div class="dt-card"><strong>💾 ${esc(c.name)}</strong><div class="dt-specs"><span>${esc(c.arch)} ${esc(c.node)}</span><span>${c.cores} cores @ ${c.clock} GHz</span><span>⚡ ${c.perf}</span><span>🔋 ${c.efficiency}</span><span>🧾 ${fmtM(c.unitCost)}</span></div></div>`).join('');
+    const gpuOpts = D.GPU_TIERS.map(g => {
+      const locked = g.tech > s.tech.processor;
+      return `<option value="${g.id}" ${locked ? 'disabled' : ''}>${g.name} — graphics ${g.perf}, +heat ${g.heat} ${locked ? '(needs processor research)' : ''}</option>`;
+    }).join('');
+    const active = s.chipProjects.map(p => `<div class="dt-card dt-row"><div><strong>${esc(p.name)}</strong><div class="dt-muted dt-small">${esc(p.family)} · ${D.CPU_ARCHS.find(a => a.id === p.archId).name} · ${p.cores} cores · ${p.clock} GHz · ${D.CPU_NODES.find(n => n.id === p.nodeId).name} · ${D.GPU_TIERS.find(g => g.id === (p.gpuTierId || 'none')).name}</div></div><div style="flex:1;max-width:220px">${bar(p.progress / p.days * 100, '#4dd7fa')}<span class="dt-muted dt-small">${Math.max(0, Math.ceil(p.days - p.progress))} days left</span></div></div>`).join('');
+    const famCount = {};
+    s.chips.forEach(c => { famCount[c.family] = (famCount[c.family] || 0) + 1; });
+    const chips = s.chips.map(c => `<div class="dt-card"><strong>💾 ${esc(c.name)}</strong><div class="dt-muted dt-small">Family: ${esc(c.family)}${famCount[c.family] > 1 ? ` (${famCount[c.family]} chips — −${Math.min(3, famCount[c.family] - 1) * 5}% dev time on next chip)` : ''}</div><div class="dt-specs"><span>${esc(c.arch)} ${esc(c.node)}</span><span>${c.cores} cores @ ${c.clock} GHz</span><span>⚡ ${c.perf}</span><span>🔋 ${c.efficiency}</span><span>🎞️ GPU ${c.gpu != null ? c.gpu : '—'}</span><span>🌡️ Heat ${c.heat != null ? c.heat : '—'}</span><span>🧩 Cx ${c.complexity != null ? c.complexity : '—'}</span><span>🧾 ${fmtM(c.unitCost)}</span></div></div>`).join('');
     return `
       <div class="dt-cols">
         <div>${sectionTitle('New processor project')}
           <div class="dt-card">
             <label class="dt-label">Chip name</label><input id="dt-chip-name" class="dt-input" placeholder="e.g. Fusion A1" maxlength="24">
+            <label class="dt-label">Family</label><input id="dt-chip-family" class="dt-input" placeholder="e.g. Fusion (repeat to speed up future chips)" maxlength="24" list="dt-chip-families">
+            <datalist id="dt-chip-families">${Object.keys(famCount).map(f => `<option value="${esc(f)}">`).join('')}</datalist>
             <label class="dt-label">Architecture</label><select id="dt-chip-arch" class="dt-input">${archOpts}</select>
             <label class="dt-label">Cores: <span id="dt-chip-cores-v">4</span></label><input id="dt-chip-cores" type="range" min="2" max="16" value="4" class="dt-range" oninput="$('dt-chip-cores-v').textContent=this.value">
             <label class="dt-label">Clock: <span id="dt-chip-clock-v">2.4 GHz</span></label><input id="dt-chip-clock" type="range" min="12" max="38" value="24" class="dt-range" oninput="$('dt-chip-clock-v').textContent=(this.value/10).toFixed(1)+' GHz'">
             <label class="dt-label">Process node</label><select id="dt-chip-node" class="dt-input">${nodeOpts}</select>
+            <label class="dt-label">Graphics</label><select id="dt-chip-gpu" class="dt-input">${gpuOpts}</select>
+            <p class="dt-muted dt-small">Hot chips throttle in devices without strong cooling; complexity raises dev time &amp; cost. Reusing a family shortens future projects.</p>
             <button class="dt-btn dt-btn-primary dt-full" onclick="DT_UI.startChip()">🔬 Start development</button>
           </div>
         </div>
@@ -572,7 +583,7 @@
     if (!name) { UI.toast('⚠️', 'Give the chip a name', 'warn'); return; }
     const cores = Number($('dt-chip-cores').value);
     const clock = Number($('dt-chip-clock').value) / 10;
-    const r = E.startChipProject(name, $('dt-chip-arch').value, cores, clock, $('dt-chip-node').value);
+    const r = E.startChipProject(name, $('dt-chip-arch').value, cores, clock, $('dt-chip-node').value, $('dt-chip-gpu').value, $('dt-chip-family').value);
     if (!r.ok) { UI.toast('⚠️', r.error, 'warn'); return; }
     UI.render(true);
   };

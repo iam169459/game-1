@@ -157,6 +157,16 @@
     }
     const coolComp = parts.cooling ? engine.componentById(parts.cooling) : null;
     const coolEff = coolComp ? coolComp.perf / 100 : 0;
+    let throttle = 0;
+    const chip = parts.processor && parts.processor.startsWith('chip:') ? s.chips.find(c => c.id === parts.processor.slice(5)) : null;
+    if (chip) {
+      const effCool = Math.max(t.coolBase != null ? t.coolBase : 0.2, coolEff);
+      throttle = clamp(Math.round((chip.heat - 25 - effCool * 75) * 0.4), 0, 30);
+      perf -= throttle;
+      quality -= Math.round(throttle * 0.4);
+      perf += Math.round(chip.gpu * 0.06);
+      appeal += clamp((chip.gpu - 40) * 0.08, -3, 8);
+    }
     const power = clamp(Math.round(perf * 0.9 + 14 - coolEff * 32), 5, 140);
     const battComp = parts.battery ? engine.componentById(parts.battery) : null;
     const batteryLife = battComp ? clamp(Math.round(battComp.perf * 1.15 - power * 0.4 + (s.mods.batteryEff || 0) * 0.5), 3, 120) : null;
@@ -178,6 +188,7 @@
       appeal: clamp(Math.round(appeal), 1, 100),
       power,
       batteryLife,
+      throttle,
       appearance: appearanceId,
       colorBonus: Math.round(colorBonus * 10) / 10
     };
@@ -609,17 +620,23 @@
   };
 
   // ---------- projects: chips, os, research (Phase 3/4/7) ----------
-  engine.startChipProject = function (name, archId, cores, clock, nodeId) {
+  engine.startChipProject = function (name, archId, cores, clock, nodeId, gpuTierId, family) {
     const s = engine.state;
     const arch = DATA.CPU_ARCHS.find(a => a.id === archId);
     const node = DATA.CPU_NODES.find(n => n.id === nodeId);
     if (!arch || !node) return { ok: false, error: 'Invalid config' };
     if (node.tech > s.tech.processor + 1) return { ok: false, error: 'Requires better fabrication research' };
-    const cost = Math.round((60000 + cores * 9000 + clock * 12000) * node.cost * arch.costMult);
+    const gpuTier = DATA.GPU_TIERS.find(g => g.id === (gpuTierId || 'none')) || DATA.GPU_TIERS[0];
+    if (gpuTier.tech > s.tech.processor) return { ok: false, error: 'GPU tier requires better processor research' };
+    const cost = Math.round((60000 + cores * 9000 + clock * 12000) * node.cost * arch.costMult * gpuTier.cost);
     if (s.money < cost) return { ok: false, error: 'Not enough money' };
     s.money -= cost;
     s.finance.monthRnD += cost;
-    s.chipProjects.push({ id: uid('chipdev'), name, archId, cores, clock, nodeId, days: Math.round(25 + cores * 2 + (4 - node.tech) * 8), progress: 0, cost });
+    const fam = (family || '').trim() || name;
+    const prior = s.chips.filter(c => c.family === fam).length;
+    const learn = 1 - 0.05 * Math.min(3, prior);
+    const days = Math.max(10, Math.round((25 + cores * 2 + (4 - node.tech) * 8 + gpuTier.tech * 4) * learn));
+    s.chipProjects.push({ id: uid('chipdev'), name, family: fam, archId, cores, clock, nodeId, gpuTierId: gpuTier.id, days, progress: 0, cost });
     engine.notify('🔬', `Chip project started: ${name}`, 'info');
     return { ok: true };
   };
@@ -628,17 +645,22 @@
     const s = engine.state;
     const arch = DATA.CPU_ARCHS.find(a => a.id === proj.archId);
     const node = DATA.CPU_NODES.find(n => n.id === proj.nodeId);
-    const perf = clamp(Math.round(proj.cores * proj.clock * arch.perfMult * node.perf * 3.1), 10, 99);
+    const gpuTier = DATA.GPU_TIERS.find(g => g.id === proj.gpuTierId) || DATA.GPU_TIERS[0];
+    const famPrior = s.chips.filter(c => c.family === proj.family).length;
+    const perf = clamp(Math.round(proj.cores * proj.clock * arch.perfMult * node.perf * 3.1 + gpuTier.perf * 0.08 + Math.min(4, famPrior)), 10, 99);
     const eff = clamp(Math.round(proj.clock / 4 * arch.effMult * node.eff * 60 + proj.cores * 1.5), 10, 99);
+    const gpu = clamp(Math.round(gpuTier.perf + famPrior), 0, 99);
+    const heat = clamp(Math.round(proj.cores * 2.4 + proj.clock * 7 * (2.05 - node.eff) + gpuTier.heat), 5, 100);
+    const complexity = clamp(Math.round(proj.cores * 0.4 + proj.clock * 1.2 + node.cost * 1.5 + gpuTier.cost * 2), 1, 10);
     const chip = {
-      id: uid('chip'), name: proj.name, arch: arch.name, node: node.name, cores: proj.cores, clock: proj.clock,
-      perf, efficiency: eff,
+      id: uid('chip'), name: proj.name, family: proj.family || proj.name, arch: arch.name, node: node.name, cores: proj.cores, clock: proj.clock,
+      perf, efficiency: eff, gpu, heat, complexity,
       quality: clamp(Math.round((perf + eff) / 2), 10, 99),
-      appeal: clamp(Math.round(perf * 0.6 + 20), 10, 99),
-      unitCost: Math.round((14 + proj.cores * 2.6 + proj.clock * 4.5) * node.cost * arch.costMult * 0.9)
+      appeal: clamp(Math.round(perf * 0.6 + 20 + gpu * 0.1), 10, 99),
+      unitCost: Math.round((14 + proj.cores * 2.6 + proj.clock * 4.5) * node.cost * arch.costMult * gpuTier.cost * 0.9)
     };
     s.chips.push(chip);
-    engine.notify('💾', `Chip completed: ${chip.name} — perf ${perf}, eff ${eff}`, 'success');
+    engine.notify('💾', `Chip completed: ${chip.name} — perf ${perf}, eff ${eff}, gpu ${gpu}`, 'success');
   };
 
   engine.startOsProject = function (name, budget, focus) {
@@ -1106,6 +1128,18 @@
           p.segment = p.segment || 'mid';
           p.generation = p.generation || 1;
           p.model = p.model || p.name;
+        }
+      },
+      3: (d) => {
+        for (const chip of (d.chips || [])) {
+          chip.family = chip.family || chip.name;
+          chip.gpu = chip.gpu != null ? chip.gpu : clamp(Math.round((chip.perf || 40) * 0.3), 0, 60);
+          chip.heat = chip.heat != null ? chip.heat : clamp(Math.round(25 + (chip.cores || 4) * 2 + (chip.clock || 2) * 6), 10, 100);
+          chip.complexity = chip.complexity != null ? chip.complexity : 5;
+        }
+        for (const proj of (d.chipProjects || [])) {
+          proj.family = proj.family || proj.name;
+          proj.gpuTierId = proj.gpuTierId || 'none';
         }
       }
     };
