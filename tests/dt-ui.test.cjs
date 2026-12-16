@@ -150,6 +150,18 @@ try {
 } catch (e) { check('research interactions', false, e.message); }
 
 try {
+  UI.nav('factories');
+  const fv = window.document.getElementById('dt-view').innerHTML;
+  check('factory management buttons present', fv.includes('Upgrade') && fv.includes('Repair') && fv.includes('Quality control'));
+  check('warehouse capacity shown', fv.includes('Capacity'));
+  s.money = Math.max(s.money, 500000);
+  UI.investQC(s.factories[0].id);
+  check('QC invested from UI', s.factories[0].qc === 1);
+  UI.expandWarehouse();
+  check('warehouse expanded from UI', (s.warehouseExtra || 0) === 10000);
+} catch (e) { check('factory management interactions', false, e.message); }
+
+try {
   UI.nav('market');
   UI.marketTab = 'console';
   UI.render(true);

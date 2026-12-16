@@ -371,6 +371,7 @@
     const workers = s.employees.filter(e => e.role === 'worker' && e.factoryId === f.id);
     const avgSkill = workers.length ? workers.reduce((a, e) => a + e.skill, 0) / workers.length : 30;
     rate *= (1.4 - avgSkill / 100);
+    rate *= (1 - Math.min(0.36, (f.qc || 0) * 0.12));
     return clamp(rate, 0.005, 0.3);
   };
 
@@ -412,30 +413,43 @@
     const evMult = s.marketEvent && s.marketEvent.componentCost ? s.marketEvent.componentCost : 1;
     const needs = [];
     let totalBill = 0;
+    let room = s.autoBuy ? engine.warehouseCap() - engine.inventoryTotal() : 0;
     for (const part of type.parts) {
       const cid = design.parts[part];
       if (!cid) continue;
       const have = s.inventory[cid] || 0;
       if (have < qty && !s.autoBuy) return false;
-      const need = Math.max(0, qty - have);
+      let need = Math.max(0, qty - have);
+      if (need > 0 && s.autoBuy) {
+        const buyable = Math.min(need, room);
+        room -= buyable;
+        need = buyable;
+      }
       if (need > 0) {
         const comp = engine.componentById(cid);
         totalBill += Math.round(comp.cost * discount * evMult) * need;
       }
-      needs.push([cid, qty]);
+      needs.push([cid, have + need]);
+    }
+    if (needs.some(([cid, target]) => target < qty)) {
+      if (s._whWarnDay !== s.time.day) {
+        s._whWarnDay = s.time.day;
+        engine.notify('📦', 'Warehouse full — expand capacity or sell stock (production stalled)', 'warn');
+      }
+      return false;
     }
     if (totalBill > s.money) return false;
-    for (const [cid, q] of needs) {
+    for (const [cid, target] of needs) {
       const have = s.inventory[cid] || 0;
-      if (have < q) {
-        const need = q - have;
+      if (have < target) {
+        const need = target - have;
         const comp = engine.componentById(cid);
         const bill = Math.round(comp.cost * discount * evMult) * need;
         s.money -= bill;
         s.finance.monthCOGS += bill;
-        s.inventory[cid] = q;
+        s.inventory[cid] = target;
       }
-      s.inventory[cid] -= q;
+      s.inventory[cid] -= qty;
     }
     return true;
   };
@@ -947,8 +961,72 @@
     const cost = Math.round((180000 + lines * 60000) * region.factoryCostMult);
     if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
     s.money -= cost;
-    s.factories.push({ id: uid('fac'), name, region: regionId, lines, unitsPerLine: 220, efficiency: 1, upkeep: Math.round(cost * 0.008), jobs: [] });
+    s.factories.push({ id: uid('fac'), name, region: regionId, lines, unitsPerLine: 220, efficiency: 1, upkeep: Math.round(cost * 0.008), jobs: [], upgrades: 0, qc: 0 });
     engine.notify('🏭', `${name} built in ${region.name} ($${cost.toLocaleString()})`, 'success');
+    return { ok: true };
+  };
+
+  engine.upgradeFactory = function (factoryId) {
+    const s = engine.state;
+    const f = s.factories.find(x => x.id === factoryId);
+    if (!f) return { ok: false, error: 'Factory not found' };
+    if ((f.upgrades || 0) >= 5) return { ok: false, error: 'Fully upgraded' };
+    const region = DATA.REGIONS.find(r => r.id === f.region);
+    const cost = Math.round(120000 * region.factoryCostMult * (1 + 0.5 * (f.upgrades || 0)));
+    if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
+    s.money -= cost;
+    f.upgrades = (f.upgrades || 0) + 1;
+    f.unitsPerLine += 80;
+    f.upkeep += Math.round(cost * 0.008);
+    engine.notify('🏭', `${f.name}: upgraded to +${f.unitsPerLine} u/line ($${cost.toLocaleString()})`, 'success');
+    return { ok: true };
+  };
+
+  engine.repairFactory = function (factoryId) {
+    const s = engine.state;
+    const f = s.factories.find(x => x.id === factoryId);
+    if (!f) return { ok: false, error: 'Factory not found' };
+    if (f.efficiency >= 0.99) return { ok: false, error: 'No maintenance needed' };
+    const region = DATA.REGIONS.find(r => r.id === f.region);
+    const cost = Math.max(10000, Math.round((1 - f.efficiency) * 100000 * region.factoryCostMult));
+    if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
+    s.money -= cost;
+    f.efficiency = 1;
+    f.maintWarned = false;
+    engine.notify('🔧', `${f.name}: maintenance complete — efficiency 100% ($${cost.toLocaleString()})`, 'success');
+    return { ok: true, cost };
+  };
+
+  engine.investQC = function (factoryId) {
+    const s = engine.state;
+    const f = s.factories.find(x => x.id === factoryId);
+    if (!f) return { ok: false, error: 'Factory not found' };
+    if ((f.qc || 0) >= 3) return { ok: false, error: 'Quality control fully invested' };
+    const region = DATA.REGIONS.find(r => r.id === f.region);
+    const cost = Math.round(60000 * ((f.qc || 0) + 1) * region.factoryCostMult);
+    if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
+    s.money -= cost;
+    f.qc = (f.qc || 0) + 1;
+    engine.notify('🔍', `${f.name}: quality control level ${f.qc} — ${(engine.defectRate(f) * 100).toFixed(1)}% defect rate ($${cost.toLocaleString()})`, 'success');
+    return { ok: true };
+  };
+
+  engine.warehouseCap = function () {
+    const s = engine.state;
+    return 25000 + s.factories.length * 10000 + (s.warehouseExtra || 0);
+  };
+
+  engine.inventoryTotal = function () {
+    return Object.values(engine.state.inventory).reduce((a, v) => a + v, 0);
+  };
+
+  engine.expandWarehouse = function () {
+    const s = engine.state;
+    const cost = 80000;
+    if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
+    s.money -= cost;
+    s.warehouseExtra = (s.warehouseExtra || 0) + 10000;
+    engine.notify('📦', `Warehouse expanded — capacity now ${engine.warehouseCap().toLocaleString()} units`, 'success');
     return { ok: true };
   };
 
@@ -1091,6 +1169,13 @@
     if (gross - tax < 0 && s.money < salaries * 2) engine.notify('💸', 'Cash reserves are running low!', 'warn');
     if (s.money < 0 && !f.loans.length) engine.notify('🏦', 'Negative balance — consider a loan', 'warn');
     f.monthRevenue = 0; f.monthCOGS = 0; f.monthMarketing = 0; f.monthRnD = 0;
+    for (const f of s.factories) {
+      f.efficiency = clamp(Math.round((f.efficiency - 0.04) * 100) / 100, 0.55, 1);
+      if (f.efficiency <= 0.65 && !f.maintWarned) {
+        f.maintWarned = true;
+        engine.notify('🔧', `${f.name}: efficiency ${Math.round(f.efficiency * 100)}% — schedule maintenance`, 'warn');
+      }
+    }
     for (const L of s.osLicenses) L.monthsLeft--;
     s.osLicenses = s.osLicenses.filter(L => {
       if (L.monthsLeft <= 0) { engine.notify('📝', `${L.osName} licensing deal ended`, 'info'); return false; }
@@ -1229,6 +1314,14 @@
       5: (d) => {
         d.tech = d.tech || {};
         d.tech.cooling = d.tech.cooling || 1;
+      },
+      6: (d) => {
+        for (const f of (d.factories || [])) {
+          f.upgrades = f.upgrades || 0;
+          f.qc = f.qc || 0;
+          f.maintWarned = false;
+        }
+        d.warehouseExtra = d.warehouseExtra || 0;
       }
     };
     while (v < DATA.SAVE_VERSION) {

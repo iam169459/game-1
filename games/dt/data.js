@@ -3,7 +3,7 @@
 
   const DATA = {};
 
-  DATA.SAVE_VERSION = 6;
+  DATA.SAVE_VERSION = 7;
 
   DATA.MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 

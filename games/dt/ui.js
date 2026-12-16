@@ -758,11 +758,19 @@
       const region = D.REGIONS.find(r => r.id === f.region);
       const workers = s.employees.filter(e => e.role === 'worker' && e.factoryId === f.id);
       const designOpts = s.designs.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
+      const upCost = Math.round(120000 * region.factoryCostMult * (1 + 0.5 * (f.upgrades || 0)));
+      const repCost = Math.max(10000, Math.round((1 - f.efficiency) * 100000 * region.factoryCostMult));
+      const qcCost = Math.round(60000 * ((f.qc || 0) + 1) * region.factoryCostMult);
       return `<div class="dt-card">
-        <div class="dt-row"><div><strong>🏭 ${esc(f.name)}</strong><div class="dt-muted dt-small">${esc(region.name)} · ${f.lines} lines · ${f.unitsPerLine} u/line · efficiency ${Math.round(f.efficiency * 100)}% · defect ${(E.defectRate(f) * 100).toFixed(1)}% · upkeep ${fmtM(f.upkeep)}/mo</div></div>
+        <div class="dt-row"><div><strong>🏭 ${esc(f.name)}</strong><div class="dt-muted dt-small">${esc(region.name)} · ${f.lines} lines · ${f.unitsPerLine} u/line · efficiency ${Math.round(f.efficiency * 100)}% · defect ${(E.defectRate(f) * 100).toFixed(1)}% · QC level ${f.qc || 0}/3 · upkeep ${fmtM(f.upkeep)}/mo</div></div>
         <button class="dt-btn" onclick="DT_UI.addLine('${f.id}')">+ Line (${fmtM(60000 * region.factoryCostMult)})</button></div>
         <div class="dt-specs"><span>👷 Workers ${workers.length} (need ${f.lines * 4}+)</span><span>📦 Jobs ${f.jobs.length}/${f.lines}</span></div>
         <div class="dt-row" style="flex-wrap:wrap;gap:.5rem">
+          <button class="dt-btn" onclick="DT_UI.upgradeFactory('${f.id}')" ${(f.upgrades || 0) >= 5 ? 'disabled' : ''}>⚡ Upgrade (${fmtM(upCost)})</button>
+          <button class="dt-btn" onclick="DT_UI.repairFactory('${f.id}')" ${f.efficiency >= 0.99 ? 'disabled' : ''}>🔧 Repair (${fmtM(repCost)})</button>
+          <button class="dt-btn" onclick="DT_UI.investQC('${f.id}')" ${(f.qc || 0) >= 3 ? 'disabled' : ''}>🔍 Quality control (${fmtM(qcCost)})</button>
+        </div>
+        <div class="dt-row" style="flex-wrap:wrap;gap:.5rem;margin-top:.4rem">
           <select id="dt-job-design-${f.id}" class="dt-input" style="max-width:220px">${designOpts || '<option value="">— design a product first —</option>'}</select>
           <input id="dt-job-qty-${f.id}" class="dt-input" type="number" value="1000" min="100" step="100" style="max-width:110px">
           <button class="dt-btn dt-btn-primary" onclick="DT_UI.addJob('${f.id}')" ${s.designs.length ? '' : 'disabled'}>Start production</button>
@@ -774,6 +782,8 @@
       const c = E.componentById(cid);
       return `<tr><td>${c ? esc(c.name) : cid}</td><td>${c ? esc(D.PART_NAMES[c.cat]) : ''}</td><td>${fmtN(qty)}</td><td>${fmtM((c ? c.cost : 0) * qty)}</td></tr>`;
     }).join('');
+    const cap = E.warehouseCap();
+    const used = E.inventoryTotal();
     return `
       <div class="dt-row" style="justify-content:space-between;align-items:center">
         ${sectionTitle('Factories')}
@@ -781,8 +791,37 @@
       </div>
       <div class="dt-grid-2">${list || '<p class="dt-muted">No factories yet. Build one to start manufacturing.</p>'}</div>
       ${sectionTitle('Component warehouse')}
-      <div class="dt-card dt-table-wrap">${s.autoBuy ? '<p class="dt-muted dt-small">Auto-buy is ON: production buys missing components automatically at market price.</p>' : '<p class="dt-muted dt-small">Auto-buy OFF: production stalls without stock.</p>'}
+      <div class="dt-card">
+        <div class="dt-specs"><span>📦 Capacity <strong>${fmtN(used)} / ${fmtN(cap)}</strong></span><span>🏢 ${s.factories.length} factory storage + ${fmtN(s.warehouseExtra || 0)} expansions</span></div>
+        ${bar(used / cap * 100, used / cap > 0.9 ? '#ff6b6b' : '#69db7c')}
+        <button class="dt-btn" style="margin-top:.4rem" onclick="DT_UI.expandWarehouse()">📦 Expand warehouse (+10,000 — $80K)</button>
+      </div>
+      <div class="dt-card dt-table-wrap">${s.autoBuy ? '<p class="dt-muted dt-small">Auto-buy is ON: production buys missing components automatically at market price, up to warehouse capacity.</p>' : '<p class="dt-muted dt-small">Auto-buy OFF: production stalls without stock.</p>'}
         <table class="dt-table"><thead><tr><th>Component</th><th>Category</th><th>Qty</th><th>Value</th></tr></thead><tbody>${inv || '<tr><td colspan="4" class="dt-muted">Empty</td></tr>'}</tbody></table></div>`;
+  };
+
+  UI.upgradeFactory = function (factoryId) {
+    const r = E.upgradeFactory(factoryId);
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    UI.render(true);
+  };
+
+  UI.repairFactory = function (factoryId) {
+    const r = E.repairFactory(factoryId);
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    UI.render(true);
+  };
+
+  UI.investQC = function (factoryId) {
+    const r = E.investQC(factoryId);
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    UI.render(true);
+  };
+
+  UI.expandWarehouse = function () {
+    const r = E.expandWarehouse();
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    UI.render(true);
   };
 
   UI.buildFactoryModal = function () {
