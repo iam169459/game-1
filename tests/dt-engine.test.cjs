@@ -61,12 +61,22 @@ E.state.designs = E.state.designs.filter(d => d.name !== 'RoundTrip');
 const parts1 = { processor: 'p_a2', ram: 'r_2', storage: 's_2', display: 'd_2', battery: 'b_2', camera: 'c_2', materials: 'm_2', connectivity: 'w_2', os: 'os:stock' };
 const stats1 = E.computeDesign('smartphone', parts1);
 check('design stats computed', stats1 && stats1.perf > 20 && stats1.perf < 80, JSON.stringify(stats1));
+check('P2: power draw computed', stats1.power > 0 && stats1.power < 140, 'power ' + stats1.power);
+check('P2: battery life computed', stats1.batteryLife > 0, stats1.batteryLife + ' h');
 const cost1 = E.deviceCost({ type: 'smartphone', parts: parts1, ...stats1 });
 check('unit cost computed', cost1 > 80 && cost1 < 400, '$' + cost1);
 // better parts → better value
 const parts2 = { processor: 'p_a4', ram: 'r_3', storage: 's_3', display: 'd_3', battery: 'b_3', camera: 'c_3', materials: 'm_3', connectivity: 'w_3', os: 'os:licensed' };
 const stats2 = E.computeDesign('smartphone', parts2);
 check('better components give better stats', stats2.perf > stats1.perf && stats2.quality > stats1.quality);
+// P2: cooling reduces power draw
+const lapBase = { processor: 'p_a4', ram: 'r_3', storage: 's_3', display: 'd_3', battery: 'b_3', materials: 'm_3', connectivity: 'w_3', cooling: 'k_1', os: 'os:stock' };
+const lapWeak = E.computeDesign('laptop', lapBase);
+const lapStrong = E.computeDesign('laptop', { ...lapBase, cooling: 'k_4' });
+check('P2: better cooling lowers power draw', lapStrong.power < lapWeak.power, `${lapStrong.power} < ${lapWeak.power}`);
+// P2: appearance & colors raise appeal
+const withMeta = E.computeDesign('smartphone', parts1, { appearance: 'luxury', colors: ['Midnight Black', 'Ocean Blue', 'Rose Pink'] });
+check('P2: appearance & colors raise appeal', withMeta.appeal > stats1.appeal, `${withMeta.appeal} > ${stats1.appeal}`);
 E.state.designs.push({ id: 'dsn_1', type: 'smartphone', name: 'TestOne', parts: parts1, createdAt: 1, ...stats1 });
 E.state.designs.push({ id: 'dsn_2', type: 'smartphone', name: 'TestPro', parts: parts2, createdAt: 1, ...stats2 });
 
@@ -207,6 +217,31 @@ fut.meta.version = 99;
 global.localStorage.setItem('dtc-slot-2', JSON.stringify(fut));
 check('future-version save rejected', !E.loadFrom(2).ok);
 
+console.log('== P2: design projects ==');
+E.newGame('DesCo', 0, 'standard');
+const DS = E.state;
+const dParts = { processor: 'p_a2', ram: 'r_2', storage: 's_2', display: 'd_2', battery: 'b_2', camera: 'c_2', materials: 'm_2', connectivity: 'w_2', os: 'os:stock' };
+const dMoney0 = DS.money;
+const dRes = E.startDesignProject({ type: 'smartphone', name: 'Proj One', model: 'P1', generation: 2, parts: dParts, appearance: 'minimal', colors: ['Midnight Black', 'Ocean Blue'], segment: 'premium', budget: 60000 });
+check('P2: design project starts', dRes.ok);
+check('P2: dev budget charged up front', DS.money === dMoney0 - 60000, '$' + DS.money);
+check('P2: project days derived from budget', DS.designProjects[0].days === 12, DS.designProjects[0].days + ' days');
+check('P2: missing name rejected', !E.startDesignProject({ type: 'smartphone', name: '', parts: dParts, budget: 60000 }).ok);
+DS.money = 5000;
+check('P2: insufficient funds rejected', !E.startDesignProject({ type: 'smartphone', name: 'Broke', parts: dParts, budget: 60000 }).ok);
+DS.money = 500000;
+const badParts = E.startDesignProject({ type: 'smartphone', name: 'NoComp', parts: {}, budget: 60000 });
+check('P2: incomplete components rejected', !badParts.ok, badParts.error);
+let designDone = false;
+for (let i = 0; i < 40 && !designDone; i++) { E.tickProjects(); if (DS.designs.length) designDone = true; }
+check('P2: design project completes into a design', designDone);
+const dDesign = DS.designs[0];
+check('P2: design carries metadata', dDesign.model === 'P1' && dDesign.generation === 2 && dDesign.segment === 'premium' && dDesign.appearance === 'minimal');
+check('P2: completed design has power & battery stats', dDesign.power > 0 && dDesign.batteryLife > 0, `power ${dDesign.power}, ${dDesign.batteryLife} h`);
+check('P2: polish budget lifted quality', dDesign.quality >= 30, 'quality ' + dDesign.quality);
+const dSpecs = E.deviceSpecs(dDesign);
+check('P2: deviceSpecs returns dims & weight', dSpecs && dSpecs.weight.includes(' g') && dSpecs.dims.length > 0, JSON.stringify(dSpecs));
+
 console.log('== Long-run balance: scripted strategy, 24 months ==');
 E.newGame('BalanceCo', 2, 'standard');
 const S = E.state;
@@ -289,6 +324,29 @@ check('B1: campaign increases sales', boosted > base * 1.03, `base ${fmt(base)} 
 const viral = marketRun(30, { event: true });
 check('B2: viral review event increases sales', viral > base * 1.1, `base ${fmt(base)} → viral ${fmt(viral)} (+${Math.round((viral / base - 1) * 100)}%)`);
 
+// P2 — segment demand: budget vs flagship at identical price & specs
+function segmentRun(seg) {
+  E.newGame('SegCo', 0, 'standard');
+  const S = E.state;
+  const bp = { processor: 'p_a1', ram: 'r_1', storage: 's_1', display: 'd_1', battery: 'b_1', camera: 'c_1', materials: 'm_1', connectivity: 'w_1', os: 'os:stock' };
+  const st = E.computeDesign('smartphone', bp);
+  S.designs.push({ id: 'dsn_seg', type: 'smartphone', name: 'Seg One', parts: bp, segment: seg, ...st });
+  E.launchProduct('dsn_seg', 480, null);
+  S.competitors.forEach(c => { c.nextReleaseIn = 9999; c.products = []; });
+  E.setSpeed(1);
+  for (let i = 0; i < 30; i++) {
+    S.products.forEach(p => { p.units += 100000; });
+    E.tick();
+    if (S.marketEvent) S.marketEvent = null;
+  }
+  return S.products[0].sold;
+}
+const budgetSold = segmentRun('budget');
+const flagSold = segmentRun('flagship');
+check('P2: budget segment outsells flagship at same price', budgetSold > flagSold * 1.5, `budget ${fmt(budgetSold)} vs flagship ${fmt(flagSold)}`);
+const segMid = segmentRun('mid');
+check('P2: mid segment sits between budget and flagship', segMid > flagSold && segMid < budgetSold, `mid ${fmt(segMid)}`);
+
 // B5 — transactional component purchasing
 E.newGame('Tx', 0, 'standard');
 const txParts = { processor: 'p_a4', ram: 'r_3', storage: 's_3', display: 'd_3', battery: 'b_3', camera: 'c_3', materials: 'm_3', connectivity: 'w_3', os: 'os:stock' };
@@ -337,8 +395,24 @@ migRaw.meta.version = 1;
 global.localStorage.setItem('dtc-slot-2', JSON.stringify(migRaw));
 E.loadFrom(2);
 check('v1 save migrates: Feb 30 clamped to Feb 28', E.state.time.day === 28 && E.state.time.month === 2, E.dateLabel());
-check('v1 save migrates: version bumped to 2', E.state.meta.version === 2);
+check('v1 save migrates: version bumped to current', E.state.meta.version === D.SAVE_VERSION, 'v' + E.state.meta.version);
 check('migrated save has weekday', typeof E.state.time.weekday === 'number');
+
+// P2 — migration v2 → v3: design/project field defaults
+E.newGame('Mig3', 0, 'standard');
+E.setSpeed(0);
+E.state.designs.push({ id: 'dsn_old', type: 'laptop', name: 'OldLap', parts: { processor: 'p_a2', ram: 'r_2', storage: 's_2', display: 'd_2', battery: 'b_2', materials: 'm_2', connectivity: 'w_2', cooling: 'k_1' }, perf: 50, quality: 50, appeal: 50, createdAt: 1 });
+E.saveTo(2);
+const raw3 = JSON.parse(global.localStorage.getItem('dtc-slot-2'));
+raw3.meta.version = 2;
+delete raw3.designProjects;
+global.localStorage.setItem('dtc-slot-2', JSON.stringify(raw3));
+E.loadFrom(2);
+const migDesign = E.state.designs.find(d => d.name === 'OldLap');
+check('v2→v3: design gains model/generation/segment defaults', migDesign.model === 'OldLap' && migDesign.generation === 1 && migDesign.segment === 'mid');
+check('v2→v3: design gains appearance/colors defaults', migDesign.appearance === 'classic' && Array.isArray(migDesign.colors));
+check('v2→v3: designProjects initialized to empty array', Array.isArray(E.state.designProjects));
+check('v2→v3: version bumped to current', E.state.meta.version === D.SAVE_VERSION, 'v' + E.state.meta.version);
 
 function fmt(n) { return Math.round(n).toLocaleString(); }
 

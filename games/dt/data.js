@@ -3,9 +3,26 @@
 
   const DATA = {};
 
-  DATA.SAVE_VERSION = 2;
+  DATA.SAVE_VERSION = 3;
 
   DATA.MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+  DATA.SEGMENTS = {
+    budget: { name: 'Budget', demandMult: 1.2, fairMult: 0.85 },
+    mid: { name: 'Mid-range', demandMult: 1.0, fairMult: 1.0 },
+    premium: { name: 'Premium', demandMult: 0.7, fairMult: 1.12 },
+    flagship: { name: 'Flagship', demandMult: 0.45, fairMult: 1.3 }
+  };
+
+  DATA.APPEARANCES = [
+    { id: 'classic', name: 'Classic', appeal: 0, cost: 0 },
+    { id: 'minimal', name: 'Minimal', appeal: 2, cost: 1 },
+    { id: 'gamer', name: 'Gamer', appeal: 4, cost: 3 },
+    { id: 'futuristic', name: 'Futuristic', appeal: 6, cost: 6 },
+    { id: 'luxury', name: 'Luxury', appeal: 8, cost: 12 }
+  ];
+
+  DATA.COLORS = ['Midnight Black', 'Arctic White', 'Ocean Blue', 'Sunset Orange', 'Forest Green', 'Titanium Grey', 'Rose Pink', 'Purple Haze'];
 
   DATA.LOGOS = ['📱', '💻', '🖥️', '⌚', '📺', '🎮', '🎧', '🛰️', '⚡', '🔮', '🦾', '🧠'];
 
@@ -18,17 +35,17 @@
   DATA.DEVICE_TYPES = {
     smartphone: { name: 'Smartphone', icon: '📱', refPrice: 420, baseDemand: 5200, labor: 12, dispFactor: 1, weights: { processor: 0.28, ram: 0.1, storage: 0.08, display: 0.18, battery: 0.12, camera: 0.14, materials: 0.06, connectivity: 0.04 }, parts: ['processor', 'ram', 'storage', 'display', 'battery', 'camera', 'materials', 'connectivity'] },
     tablet: { name: 'Tablet', icon: '📲', refPrice: 560, baseDemand: 2100, labor: 14, dispFactor: 2.1, weights: { processor: 0.26, ram: 0.12, storage: 0.1, display: 0.2, battery: 0.12, materials: 0.12, connectivity: 0.08 }, parts: ['processor', 'ram', 'storage', 'display', 'battery', 'materials', 'connectivity'] },
-    laptop: { name: 'Laptop', icon: '💻', refPrice: 1100, baseDemand: 1500, labor: 26, dispFactor: 3.4, weights: { processor: 0.3, ram: 0.14, storage: 0.12, display: 0.16, battery: 0.08, materials: 0.12, connectivity: 0.08 }, parts: ['processor', 'ram', 'storage', 'display', 'battery', 'materials', 'connectivity'] },
-    desktop: { name: 'Desktop PC', icon: '🖥️', refPrice: 1250, baseDemand: 900, labor: 30, dispFactor: 0, weights: { processor: 0.36, ram: 0.2, storage: 0.16, materials: 0.18, connectivity: 0.1 }, parts: ['processor', 'ram', 'storage', 'materials', 'connectivity'] },
+    laptop: { name: 'Laptop', icon: '💻', refPrice: 1100, baseDemand: 1500, labor: 26, dispFactor: 3.4, weights: { processor: 0.27, ram: 0.12, storage: 0.11, display: 0.14, battery: 0.07, materials: 0.11, connectivity: 0.08, cooling: 0.1 }, parts: ['processor', 'ram', 'storage', 'display', 'battery', 'materials', 'connectivity', 'cooling'] },
+    desktop: { name: 'Desktop PC', icon: '🖥️', refPrice: 1250, baseDemand: 900, labor: 30, dispFactor: 0, weights: { processor: 0.32, ram: 0.18, storage: 0.14, materials: 0.16, connectivity: 0.08, cooling: 0.12 }, parts: ['processor', 'ram', 'storage', 'materials', 'connectivity', 'cooling'] },
     smartwatch: { name: 'Smartwatch', icon: '⌚', refPrice: 300, baseDemand: 2600, labor: 9, dispFactor: 0.5, weights: { processor: 0.2, display: 0.14, battery: 0.2, materials: 0.14, connectivity: 0.14 }, parts: ['processor', 'display', 'battery', 'materials', 'connectivity'] },
     smarttv: { name: 'Smart TV', icon: '📺', refPrice: 720, baseDemand: 1100, labor: 22, dispFactor: 6.5, weights: { processor: 0.2, display: 0.4, materials: 0.12, connectivity: 0.12 }, parts: ['processor', 'display', 'materials', 'connectivity'] },
-    console: { name: 'Game Console', icon: '🎮', refPrice: 520, baseDemand: 1300, labor: 24, dispFactor: 0, weights: { processor: 0.44, ram: 0.16, storage: 0.14, materials: 0.16, connectivity: 0.1 }, parts: ['processor', 'ram', 'storage', 'materials', 'connectivity'] },
+    console: { name: 'Game Console', icon: '🎮', refPrice: 520, baseDemand: 1300, labor: 24, dispFactor: 0, weights: { processor: 0.38, ram: 0.14, storage: 0.12, materials: 0.14, connectivity: 0.1, cooling: 0.12 }, parts: ['processor', 'ram', 'storage', 'materials', 'connectivity', 'cooling'] },
     earbuds: { name: 'Wireless Earbuds', icon: '🎧', refPrice: 160, baseDemand: 3800, labor: 6, dispFactor: 0, weights: { processor: 0.24, battery: 0.24, materials: 0.18, connectivity: 0.2 }, parts: ['processor', 'battery', 'materials', 'connectivity'] }
   };
 
   DATA.PART_NAMES = {
     processor: 'Processor', ram: 'RAM', storage: 'Storage', display: 'Display',
-    battery: 'Battery', camera: 'Camera', materials: 'Materials', connectivity: 'Connectivity', os: 'Operating System'
+    battery: 'Battery', camera: 'Camera', materials: 'Materials', connectivity: 'Connectivity', cooling: 'Cooling', os: 'Operating System'
   };
 
   const C = (cat, id, name, cost, perf, quality, appeal) => ({ cat, id, name, cost, perf, quality, appeal });
@@ -74,7 +91,12 @@
     C('connectivity', 'w_1', '4G + Wi-Fi 5', 7, 20, 40, 30),
     C('connectivity', 'w_2', 'Wi-Fi 6 + BT 5.2', 14, 44, 56, 48),
     C('connectivity', 'w_3', '5G mmWave', 28, 70, 72, 66),
-    C('connectivity', 'w_4', '5G + Satellite', 52, 92, 88, 82)
+    C('connectivity', 'w_4', '5G + Satellite', 52, 92, 88, 82),
+    // cooling (perf = thermal efficiency 0-100, cuts power draw and sustains performance)
+    C('cooling', 'k_1', 'Passive Heat Sink', 6, 20, 44, 28),
+    C('cooling', 'k_2', 'Copper Heat Pipe', 15, 45, 56, 42),
+    C('cooling', 'k_3', 'Vapor Chamber', 30, 70, 70, 56),
+    C('cooling', 'k_4', 'Liquid Loop', 58, 92, 84, 70)
   ];
 
   DATA.COMPONENT_TIERS = {
@@ -85,7 +107,8 @@
     battery: { 1: ['b_1', 'b_2'], 2: ['b_3'], 3: ['b_4'] },
     camera: { 1: ['c_1', 'c_2'], 2: ['c_3'], 3: ['c_4'] },
     materials: { 1: ['m_1', 'm_2'], 2: ['m_3'], 3: ['m_4'] },
-    connectivity: { 1: ['w_1', 'w_2'], 2: ['w_3'], 3: ['w_4'] }
+    connectivity: { 1: ['w_1', 'w_2'], 2: ['w_3'], 3: ['w_4'] },
+    cooling: { 1: ['k_1', 'k_2'], 2: ['k_3'], 3: ['k_4'] }
   };
 
   DATA.CPU_ARCHS = [

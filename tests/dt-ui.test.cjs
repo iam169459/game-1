@@ -83,8 +83,18 @@ try {
   check('design studio switches type', window.document.getElementById('dt-view').innerHTML.includes('Laptop'));
   const preview = window.document.getElementById('dt-design-preview');
   check('design preview computes', preview && preview.innerHTML.includes('Unit cost'));
-  UI.saveDesign();
-  check('design saved from UI', s.designs.some(d => d.type === 'laptop'));
+  check('design preview shows power draw', preview && preview.innerHTML.includes('Power'));
+  check('segment selector present', !!window.document.getElementById('dt-design-segment'));
+  check('model & generation inputs present', !!window.document.getElementById('dt-design-model') && !!window.document.getElementById('dt-design-gen'));
+  s.money = Math.max(s.money, 300000);
+  UI.startDesign();
+  check('design project started from UI', s.designProjects.some(p => p.type === 'laptop'));
+  E.setSpeed(1);
+  for (let i = 0; i < 30 && !s.designs.some(d => d.type === 'laptop'); i++) E.tick();
+  E.setSpeed(0);
+  const lap = s.designs.find(d => d.type === 'laptop');
+  check('design project completed via ticks', !!lap);
+  check('completed design carries segment & power', lap && lap.segment === 'mid' && lap.power > 0, lap ? `segment ${lap.segment}, power ${lap.power}` : 'missing');
 } catch (e) { check('design studio interactions', false, e.message); }
 
 try {

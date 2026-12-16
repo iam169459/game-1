@@ -262,8 +262,9 @@
     const rows = s.products.map(p => {
       const d = s.designs.find(x => x.id === p.designId);
       const type = D.DEVICE_TYPES[p.type];
+      const seg = D.SEGMENTS[p.segment || 'mid'] || D.SEGMENTS.mid;
       return `<tr>
-        <td><strong>${esc(p.name)}</strong><div class="dt-muted dt-small">${type.icon} ${type.name}</div></td>
+        <td><strong>${esc(p.name)}</strong><div class="dt-muted dt-small">${type.icon} ${type.name} · Gen ${p.generation || 1} · ${seg.name}${p.model && p.model !== p.name ? ' · ' + esc(p.model) : ''}</div></td>
         <td>${fmtM(p.price)}<div class="dt-muted dt-small">cost ${fmtM(E.deviceCost(d) || 0)}</div></td>
         <td>${fmtN(p.units)}</td>
         <td>${fmtN(p.sold)}</td>
@@ -271,6 +272,7 @@
         <td>${p.review ? '⭐ ' + p.review : '—'}</td>
         <td>${p.momentum.toFixed(2)}×</td>
         <td class="dt-actions">
+          ${d ? `<button class="dt-btn" onclick="DT_UI.specModal('${d.id}')">Specs</button>` : ''}
           <button class="dt-btn" onclick="DT_UI.priceModal('${p.id}')">Price</button>
           <button class="dt-btn" onclick="DT_UI.discontinue('${p.id}')">Stop</button>
         </td></tr>`;
@@ -279,14 +281,15 @@
       const t = D.DEVICE_TYPES[d.type];
       const value = E.designValue(d);
       const cost = E.deviceCost(d);
+      const seg = D.SEGMENTS[d.segment || 'mid'] || D.SEGMENTS.mid;
       const launched = s.products.some(p => p.designId === d.id && p.active);
       return `<div class="dt-card dt-design-card">
-        <div class="dt-design-head"><span class="dt-design-icon">${t.icon}</span><div><strong>${esc(d.name)}</strong><div class="dt-muted dt-small">${t.name}</div></div></div>
+        <div class="dt-design-head"><span class="dt-design-icon">${t.icon}</span><div><strong>${esc(d.name)}</strong><div class="dt-muted dt-small">${t.name} · Gen ${d.generation || 1} · ${seg.name}${d.model && d.model !== d.name ? ' · ' + esc(d.model) : ''}</div></div></div>
         <div class="dt-specs">
           <span>⚡ Perf ${d.perf}</span><span>🛡️ Quality ${d.quality}</span><span>✨ Appeal ${d.appeal}</span><span>💎 Value ${value}</span>
         </div>
-        <div class="dt-specs"><span>🧾 Cost ${fmtM(cost || 0)}</span><span>🏷️ Suggested ${fmtM(Math.round(t.refPrice * (0.45 + value / 100 * 1.15)))}</span></div>
-        <div class="dt-actions">${launched ? '<span class="dt-muted dt-small">On sale</span>' : `<button class="dt-btn dt-btn-primary" onclick="DT_UI.launchModal('${d.id}')">🚀 Launch</button>`}</div>
+        <div class="dt-specs"><span>🧾 Cost ${fmtM(cost || 0)}</span><span>🏷️ Suggested ${fmtM(Math.round(t.refPrice * (0.45 + value / 100 * 1.15) * seg.fairMult))}</span></div>
+        <div class="dt-actions">${launched ? '<span class="dt-muted dt-small">On sale</span>' : `<button class="dt-btn dt-btn-primary" onclick="DT_UI.launchModal('${d.id}')">🚀 Launch</button>`}<button class="dt-btn" onclick="DT_UI.specModal('${d.id}')">Specs</button></div>
       </div>`;
     }).join('');
     return `
@@ -324,6 +327,36 @@
       }]);
   };
 
+  UI.specModal = function (designId) {
+    const s = E.state;
+    const d = s.designs.find(x => x.id === designId);
+    if (!d) return;
+    const t = D.DEVICE_TYPES[d.type];
+    const seg = D.SEGMENTS[d.segment || 'mid'] || D.SEGMENTS.mid;
+    const specs = E.deviceSpecs(d) || {};
+    const ap = d.appearance ? (D.APPEARANCES.find(a => a.id === d.appearance) || {}).name : null;
+    const compRows = t.parts.map(part => {
+      const c = E.componentById(d.parts[part]);
+      return c ? `<tr><td>${D.PART_NAMES[part]}</td><td>${esc(c.name)}</td><td>P${c.perf} Q${c.quality} A${c.appeal}</td></tr>` : '';
+    }).join('');
+    UI.modal(d.name + ' — specifications', `
+      <div class="dt-specs">
+        <span>📦 ${t.name} · Gen ${d.generation || 1}</span>
+        <span>🎯 ${seg.name} segment</span>
+        ${d.model && d.model !== d.name ? `<span>🏷️ Model ${esc(d.model)}</span>` : ''}
+        <span>✒️ ${ap || 'Classic'} design</span>
+        <span>🎨 ${d.colors && d.colors.length ? d.colors.length : 1} color option(s)</span>
+      </div>
+      <div class="dt-specs">
+        <span>⚡ Perf ${d.perf}</span><span>🛡️ Quality ${d.quality}</span><span>✨ Appeal ${d.appeal}</span>
+        <span>🌡️ Power ${d.power != null ? d.power : '—'}</span>
+        ${d.batteryLife != null ? `<span>🔋 ≈ ${d.batteryLife} h</span>` : ''}
+        ${specs.dims ? `<span>📏 ${specs.dims}</span>` : ''}${specs.weight ? `<span>⚖️ ${specs.weight}</span>` : ''}
+      </div>
+      <table class="dt-table"><thead><tr><th>Part</th><th>Component</th><th>Rating</th></tr></thead><tbody>${compRows}</tbody></table>`,
+      [{ label: 'Close' }]);
+  };
+
   UI.priceModal = function (productId) {
     const s = E.state;
     const p = s.products.find(x => x.id === productId);
@@ -348,8 +381,8 @@
     });
   };
 
-  // ---------- design studio (Phase 2) ----------
-  UI.designState = { type: 'smartphone', parts: {} };
+  // ---------- design studio (Phase 2/STEP 3) ----------
+  UI.designState = { type: 'smartphone', parts: {}, appearance: 'classic', colors: ['Midnight Black'], segment: 'mid', budget: 60000 };
   UI.views.design = function () {
     if (!UI.designState.parts || UI.designState._type !== UI.designState.type) {
       UI.resetDesignParts();
@@ -363,31 +396,55 @@
       return `<label class="dt-label">${D.PART_NAMES[part]}</label><select class="dt-input" data-part="${part}" onchange="DT_UI.designPart('${part}', this.value)">${opts}</select>`;
     }).join('');
     const osOpts = E.availableComponents('os').map(c => `<option value="${c.id}" ${UI.designState.parts.os === c.id ? 'selected' : ''}>${esc(c.name)} — ${fmtM(c.cost)} · Q${c.quality} A${c.appeal}</option>`).join('');
+    const segOpts = Object.entries(D.SEGMENTS).map(([k, sg]) => `<option value="${k}" ${UI.designState.segment === k ? 'selected' : ''}>${sg.name} — demand ×${sg.demandMult}, price tolerance ×${sg.fairMult}</option>`).join('');
+    const apOpts = D.APPEARANCES.map(a => `<option value="${a.id}" ${UI.designState.appearance === a.id ? 'selected' : ''}>${a.name} — appeal +${a.appeal}, cost +${fmtM(a.cost)}</option>`).join('');
+    const colorBoxes = D.COLORS.map(c => `<label class="dt-check"><input type="checkbox" ${UI.designState.colors.includes(c) ? 'checked' : ''} onchange="DT_UI.designColor('${c}', this.checked)"> ${c}</label>`).join('');
+    const days = clamp(Math.round(UI.designState.budget / 5000), 5, 40);
+    const polish = clamp(Math.round(UI.designState.budget / 20000), 0, 10);
+    const projCards = s.designProjects.map(p => `<div class="dt-card dt-row"><div><strong>${esc(p.name)}</strong><div class="dt-muted dt-small">${D.DEVICE_TYPES[p.type].icon} ${D.DEVICE_TYPES[p.type].name} · Gen ${p.generation} · ${D.SEGMENTS[p.segment].name} · budget ${fmtM(p.budget)}</div></div><div style="flex:1;max-width:220px">${bar(p.progress / p.days * 100, '#7c5cff')}<span class="dt-muted dt-small">${Math.max(1, Math.ceil((p.days - p.progress) / engineRate()))} days left</span></div></div>`).join('');
     return `
+      ${projCards ? sectionTitle('Development in progress') + projCards : ''}
       <div class="dt-cols">
         <div>
-          ${sectionTitle('1 · Choose device type')}
-          <div class="dt-card"><label class="dt-label">Type</label><select class="dt-input" onchange="DT_UI.designType(this.value)">${typeSel}</select>
-          <label class="dt-label">Design name</label><input id="dt-design-name" class="dt-input" placeholder="e.g. Nova X1" maxlength="28"></div>
+          ${sectionTitle('1 · Product & market')}
+          <div class="dt-card">
+            <label class="dt-label">Type</label><select class="dt-input" onchange="DT_UI.designType(this.value)">${typeSel}</select>
+            <label class="dt-label">Product name</label><input id="dt-design-name" class="dt-input" placeholder="e.g. Nova X1" maxlength="28">
+            <label class="dt-label">Model name</label><input id="dt-design-model" class="dt-input" placeholder="e.g. NX-100" maxlength="20">
+            <label class="dt-label">Generation</label><input id="dt-design-gen" class="dt-input" type="number" min="1" max="99" value="1">
+            <label class="dt-label">Target segment</label><select id="dt-design-segment" class="dt-input" onchange="UI.designState.segment=this.value; UI.updateDesignPreview()">${segOpts}</select>
+          </div>
           ${sectionTitle('2 · Pick components')}
           <div class="dt-card">${partRows}
             <label class="dt-label">Operating System</label>
             <select class="dt-input" onchange="DT_UI.designPart('os', this.value)">${osOpts}</select>
           </div>
+          ${sectionTitle('3 · Appearance & budget')}
+          <div class="dt-card">
+            <label class="dt-label">Design language</label><select class="dt-input" onchange="UI.designState.appearance=this.value; UI.updateDesignPreview()">${apOpts}</select>
+            <label class="dt-label">Color options</label><div class="dt-check-grid">${colorBoxes}</div>
+            <label class="dt-label">Development budget: <span id="dt-design-budget-v">${fmtM(UI.designState.budget)}</span></label>
+            <input type="range" min="20000" max="200000" step="5000" value="${UI.designState.budget}" class="dt-range" oninput="UI.designState.budget=+this.value; $('dt-design-budget-v').textContent=DT_UI.fmtM(this.value); DT_UI.updateDesignPreview()">
+            <p class="dt-muted dt-small">≈ ${days} dev days · polish +${polish} to quality &amp; appeal · paid up front</p>
+          </div>
         </div>
         <div>
-          ${sectionTitle('3 · Review & finalize')}
+          ${sectionTitle('4 · Review & start development')}
           <div class="dt-card" id="dt-design-preview"></div>
           <div class="dt-card">
-            <p class="dt-muted dt-small">Higher-tier components unlock through Research. Your designers raise appeal; your own OS affects quality & appeal; your chips appear in the processor list.</p>
-            <button class="dt-btn dt-btn-primary dt-full" onclick="DT_UI.saveDesign()">✅ Add design</button>
+            <p class="dt-muted dt-small">Higher-tier components unlock through Research. Cooling lowers power draw and extends battery life. Your designers raise appeal; your own OS affects quality &amp; appeal; your chips appear in the processor list.</p>
+            <button class="dt-btn dt-btn-primary dt-full" onclick="DT_UI.startDesign()">📐 Start development</button>
           </div>
         </div>
       </div>`;
   };
 
+  function engineRate() {
+    try { return Math.max(0.5, E.designProgressPerDay() || 1); } catch (e) { return 1; }
+  }
+  UI.fmtM = fmtM;
+
   UI.resetDesignParts = function () {
-    const s = E.state;
     UI.designState._type = UI.designState.type;
     UI.designState.parts = { os: 'os:stock' };
     const t = D.DEVICE_TYPES[UI.designState.type];
@@ -404,8 +461,23 @@
     UI.updateDesignPreview();
   };
 
+  UI.designColor = function (color, on) {
+    const i = UI.designState.colors.indexOf(color);
+    if (on && i < 0) UI.designState.colors.push(color);
+    if (!on && i >= 0) UI.designState.colors.splice(i, 1);
+    UI.updateDesignPreview();
+  };
+
+  UI.designMeta = function () {
+    return {
+      appearance: UI.designState.appearance,
+      colors: UI.designState.colors,
+      segment: UI.designState.segment
+    };
+  };
+
   UI.designStats = function () {
-    const stats = E.computeDesign(UI.designState.type, UI.designState.parts);
+    const stats = E.computeDesign(UI.designState.type, UI.designState.parts, UI.designMeta());
     const fakeDesign = { type: UI.designState.type, parts: UI.designState.parts, ...stats };
     return { stats, cost: E.deviceCost(fakeDesign) };
   };
@@ -417,6 +489,11 @@
     if (!stats) { el.innerHTML = '<p class="dt-muted">Pick components…</p>'; return; }
     const value = E.designValue({ ...stats });
     const t = D.DEVICE_TYPES[UI.designState.type];
+    const segCfg = D.SEGMENTS[UI.designState.segment] || D.SEGMENTS.mid;
+    const specs = E.deviceSpecs({ type: UI.designState.type, parts: UI.designState.parts });
+    const budget = UI.designState.budget;
+    const days = clamp(Math.round(budget / 5000), 5, 40);
+    const polish = clamp(Math.round(budget / 20000), 0, 10);
     el.innerHTML = `
       <div class="dt-specs dt-specs-big">
         <span>⚡ Perf <strong>${stats.perf}</strong></span>
@@ -426,19 +503,37 @@
       </div>
       <div class="dt-specs">
         <span>🧾 Unit cost <strong>${fmtM(cost || 0)}</strong></span>
-        <span>🏷️ Suggested price <strong>${fmtM(Math.round(t.refPrice * (0.45 + value / 100 * 1.15)))}</strong></span>
+        <span>🏷️ Suggested price <strong>${fmtM(Math.round(t.refPrice * (0.45 + value / 100 * 1.15) * segCfg.fairMult))}</strong></span>
+        <span>🌡️ Power <strong>${stats.power}</strong></span>
+        ${stats.batteryLife != null ? `<span>🔋 Battery ≈ <strong>${stats.batteryLife} h</strong></span>` : ''}
+        ${specs ? `<span>📏 ${specs.dims} · ${specs.weight}</span>` : ''}
+      </div>
+      <div class="dt-specs">
+        <span>🎯 ${segCfg.name} segment <strong>demand ×${segCfg.demandMult}</strong></span>
+        <span>⏳ Dev time <strong>≈ ${days} days</strong></span>
       </div>
       ${bar(value, value > 70 ? '#69db7c' : value > 45 ? '#ffd43b' : '#ff6b6b')}`;
   };
 
-  UI.saveDesign = function () {
+  UI.startDesign = function () {
     const s = E.state;
     const name = ($('dt-design-name').value || '').trim() || (D.DEVICE_TYPES[UI.designState.type].name + ' ' + (s.designs.length + 1));
+    const model = ($('dt-design-model').value || '').trim();
+    const generation = Number(($('dt-design-gen') && $('dt-design-gen').value) || 1);
+    const segSel = $('dt-design-segment');
+    if (segSel) UI.designState.segment = segSel.value;
     const { stats } = UI.designStats();
     if (!stats) { UI.toast('⚠️', 'Pick all components first', 'warn'); return; }
-    s.designs.push({ id: E.newId('dsn'), type: UI.designState.type, name, parts: { ...UI.designState.parts }, createdAt: s.time.day, ...stats });
-    s.totals.designsMade++;
-    UI.toast('✏️', `Design saved: ${name}`, 'success');
+    const res = E.startDesignProject({
+      type: UI.designState.type, name, model, generation,
+      parts: { ...UI.designState.parts },
+      appearance: UI.designState.appearance,
+      colors: UI.designState.colors.slice(),
+      segment: UI.designState.segment,
+      budget: UI.designState.budget
+    });
+    if (!res.ok) { UI.toast('⚠️', res.error, 'warn'); return; }
+    UI.toast('📐', `Development started: ${name}`, 'success');
     UI.nav('products');
   };
 

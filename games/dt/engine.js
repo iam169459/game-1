@@ -33,6 +33,7 @@
       tech: { processor: 1, battery: 1, display: 1, camera: 1, materials: 1, connectivity: 1 },
       mods: { productionEff: 0, defectCut: 0, osQuality: 0, deviceAppeal: 0, devicePerf: 0, batteryEff: 0, researchSpeed: 0, designerEffect: 0, componentDiscount: 0, marketingEffect: 0, unlockRegionDiscount: 0 },
       designs: [],
+      designProjects: [],
       products: [],
       chips: [],
       osProjects: [],
@@ -77,6 +78,7 @@
 
   // ---------- helpers ----------
   engine.componentById = function (id) {
+    if (!id || typeof id !== 'string') return null;
     if (id.startsWith('chip:')) {
       const chip = engine.state.chips.find(c => c.id === id.slice(5));
       if (!chip) return null;
@@ -125,7 +127,7 @@
     return Math.round(cost);
   };
 
-  engine.computeDesign = function (type, parts) {
+  engine.computeDesign = function (type, parts, meta) {
     const s = engine.state;
     const t = DATA.DEVICE_TYPES[type];
     let perf = 0, quality = 0, appeal = 0, wsum = 0;
@@ -153,11 +155,46 @@
       const os = s.osReleases.find(o => o.id === parts.os.slice(3));
       if (os) quality += (os.quality - 50) * 0.1;
     }
+    const coolComp = parts.cooling ? engine.componentById(parts.cooling) : null;
+    const coolEff = coolComp ? coolComp.perf / 100 : 0;
+    const power = clamp(Math.round(perf * 0.9 + 14 - coolEff * 32), 5, 140);
+    const battComp = parts.battery ? engine.componentById(parts.battery) : null;
+    const batteryLife = battComp ? clamp(Math.round(battComp.perf * 1.15 - power * 0.4 + (s.mods.batteryEff || 0) * 0.5), 3, 120) : null;
+    let appearanceId = null, colorBonus = 0;
+    if (meta) {
+      if (meta.appearance) {
+        const ap = DATA.APPEARANCES.find(a => a.id === meta.appearance);
+        if (ap) { appeal += ap.appeal; appearanceId = ap.id; }
+      }
+      if (Array.isArray(meta.colors) && meta.colors.length) {
+        colorBonus = clamp((meta.colors.length - 1) * 1.5, 0, 6);
+        appeal += colorBonus;
+      }
+    }
+    if (batteryLife != null) appeal += clamp((batteryLife - 50) * 0.06, -3, 3);
     return {
       perf: clamp(Math.round(perf), 1, 100),
       quality: clamp(Math.round(quality), 1, 100),
-      appeal: clamp(Math.round(appeal), 1, 100)
+      appeal: clamp(Math.round(appeal), 1, 100),
+      power,
+      batteryLife,
+      appearance: appearanceId,
+      colorBonus: Math.round(colorBonus * 10) / 10
     };
+  };
+
+  engine.deviceSpecs = function (design) {
+    const t = DATA.DEVICE_TYPES[design.type];
+    if (!t) return null;
+    const comp = (id) => engine.componentById(design.parts[id]);
+    const batt = comp('battery');
+    const disp = comp('display');
+    const mat = comp('materials');
+    const tier = (c) => { if (!c) return 1; const tiers = DATA.COMPONENT_TIERS[c.cat]; for (const k of Object.keys(tiers)) if (tiers[k].includes(c.id)) return +k; return 1; };
+    const size = t.dispFactor > 0 ? Math.round((4 + t.dispFactor * 3 + (disp ? tier(disp) : 0)) * 10) / 10 : 0;
+    const dims = size ? `${size}" display` : 'Compact chassis';
+    const weight = Math.round(40 + (batt ? tier(batt) * 45 : 0) + (mat ? tier(mat) * 12 : 0) + t.labor * 3 + size * 14);
+    return { dims, weight: `${weight} g` };
   };
 
   engine.designValue = function (design) {
@@ -168,6 +205,64 @@
     const ds = engine.state.employees.filter(e => e.role === 'designer');
     if (!ds.length) return 0;
     return ds.reduce((a, e) => a + e.skill * (0.5 + e.satisfaction / 200), 0) / ds.length;
+  };
+
+  // ---------- design projects (Phase: design studio) ----------
+  engine.startDesignProject = function (cfg) {
+    const s = engine.state;
+    const t = DATA.DEVICE_TYPES[cfg.type];
+    if (!t) return { ok: false, error: 'Unknown device type' };
+    const stats = engine.computeDesign(cfg.type, cfg.parts, { appearance: cfg.appearance, colors: cfg.colors });
+    if (!stats) return { ok: false, error: 'Select every component' };
+    const name = (cfg.name || '').trim();
+    if (!name) return { ok: false, error: 'Product name required' };
+    const budget = clamp(Math.round(cfg.budget || 50000), 20000, 200000);
+    if (s.money < budget) return { ok: false, error: `Not enough money (need $${budget.toLocaleString()})` };
+    s.money -= budget;
+    s.finance.monthRnD += budget;
+    const days = clamp(Math.round(budget / 5000), 5, 40);
+    const polish = clamp(Math.round(budget / 20000), 0, 10);
+    const seg = DATA.SEGMENTS[cfg.segment] ? cfg.segment : 'mid';
+    s.designProjects.push({
+      id: uid('dsnprj'),
+      type: cfg.type, name, model: (cfg.model || '').trim() || name,
+      generation: clamp(Math.round(+cfg.generation || 1), 1, 99),
+      parts: { ...cfg.parts }, appearance: cfg.appearance || 'classic',
+      colors: Array.isArray(cfg.colors) ? cfg.colors.slice(0, DATA.COLORS.length) : [],
+      segment: seg, budget, days, polish, progress: 0
+    });
+    engine.notify('📐', `Development started: ${name} (${days} days, $${budget.toLocaleString()})`, 'info');
+    engine.emit('state');
+    return { ok: true };
+  };
+
+  engine.designProgressPerDay = function () {
+    const s = engine.state;
+    const power = s.employees
+      .filter(e => e.role === 'designer' || e.role === 'engineer')
+      .reduce((a, e) => a + e.skill * (0.5 + e.satisfaction / 200), 0);
+    return 1 + power * 0.04;
+  };
+
+  engine.completeDesign = function (proj) {
+    const s = engine.state;
+    const stats = engine.computeDesign(proj.type, proj.parts, { appearance: proj.appearance, colors: proj.colors });
+    if (!stats) return;
+    const design = {
+      id: uid('dsn'),
+      type: proj.type, name: proj.name, model: proj.model, generation: proj.generation,
+      parts: { ...proj.parts }, appearance: proj.appearance, colors: proj.colors.slice(),
+      segment: proj.segment, createdAt: s.time.day,
+      perf: clamp(stats.perf + Math.round(proj.polish * 0.3), 1, 100),
+      quality: clamp(stats.quality + Math.round(proj.polish * 0.5), 1, 100),
+      appeal: clamp(stats.appeal + Math.round(proj.polish * 0.5), 1, 100),
+      power: stats.power,
+      batteryLife: stats.batteryLife
+    };
+    s.designs.push(design);
+    s.designProjects = s.designProjects.filter(p => p.id !== proj.id);
+    s.totals.designsMade++;
+    engine.notify('✅', `Design completed: ${design.name} (perf ${design.perf}, quality ${design.quality}, appeal ${design.appeal})`, 'success');
   };
 
   // ---------- time ----------
@@ -329,7 +424,7 @@
   engine.getOrCreateProduct = function (design) {
     let p = engine.state.products.find(x => x.designId === design.id && x.active);
     if (p) return p;
-    p = { id: uid('prod'), designId: design.id, name: design.name, type: design.type, price: Math.round(engine.deviceCost(design) * 1.6), units: 0, sold: 0, revenue: 0, launchedDay: engine.state.time.day, momentum: 1.2, review: 60, active: true, campaign: 0 };
+    p = { id: uid('prod'), designId: design.id, name: design.name, type: design.type, price: Math.round(engine.deviceCost(design) * 1.6), units: 0, sold: 0, revenue: 0, launchedDay: engine.state.time.day, momentum: 1.2, review: 60, active: true, campaign: 0, segment: design.segment || 'mid', generation: design.generation || 1, model: design.model || design.name };
     engine.state.products.push(p);
     return p;
   };
@@ -386,13 +481,14 @@
       for (const p of playerProducts) {
         const design = s.designs.find(d => d.id === p.designId);
         const value = design ? engine.designValue(design) : 50;
-        pool.push({ isPlayer: true, p, value, price: p.price, brand: 0, momentum: p.momentum, boost: engine.productBoost(p) });
+        pool.push({ isPlayer: true, p, value, price: p.price, brand: 0, momentum: p.momentum, boost: engine.productBoost(p), seg: p.segment || 'mid' });
       }
       if (!pool.length) continue;
       const fairPrice = (v) => type.refPrice * (0.45 + (v / 100) * 1.15);
       const attrs = pool.map(e => {
         const brand = e.isPlayer ? (s.reputation / 100) * 55 : e.brand;
-        const u = clamp(fairPrice(e.value) / Math.max(1, e.price), 0.25, 2.4);
+        const segCfg = e.isPlayer ? (DATA.SEGMENTS[e.seg] || DATA.SEGMENTS.mid) : null;
+        const u = clamp(fairPrice(e.value) * (segCfg ? segCfg.fairMult : 1) / Math.max(1, e.price), 0.25, 2.4);
         let a = e.value * Math.pow(u, 1.35) * (0.55 + brand / 90) * e.momentum;
         if (e.isPlayer) {
           a *= (0.7 + s.reputation / 160);
@@ -413,6 +509,8 @@
           const bias = (region.demandBias && region.demandBias[typeKey]) || 1;
           demandToday += type.baseDemand * region.pop * bias * season * eventMult * (0.5 + (s.regionBrand[rid] || 0) / 90);
         }
+        const segCfg = DATA.SEGMENTS[e.seg] || DATA.SEGMENTS.mid;
+        demandToday *= segCfg.demandMult;
         let units = Math.round(demandToday * share * p.momentum);
         const sold = Math.min(units, p.units);
         if (sold > 0) {
@@ -477,7 +575,8 @@
     for (const p of s.products.filter(p => p.type === typeKey && p.active && p.units + p.sold > 0)) {
       const design = s.designs.find(d => d.id === p.designId);
       const value = design ? engine.designValue(design) : 50;
-      const u = clamp(fair(value) / Math.max(1, p.price), 0.25, 2.4);
+      const segCfg = DATA.SEGMENTS[p.segment || 'mid'] || DATA.SEGMENTS.mid;
+      const u = clamp(fair(value) * segCfg.fairMult / Math.max(1, p.price), 0.25, 2.4);
       entries.push({ name: p.name, attr: value * Math.pow(u, 1.35) * (0.55 + s.reputation / 90) * p.momentum, color: '#7c5cff', player: true });
     }
     const total = entries.reduce((a, e) => a + e.attr, 0) || 1;
@@ -598,8 +697,14 @@
         engine.finishChip(proj);
       }
     }
-    const osPower = s.employees.filter(e => e.role === 'programmer').reduce((a, e) => a + e.skill * (0.5 + e.satisfaction / 200), 0);
-    for (const proj of [...s.osProjects]) {
+    const designRate = engine.designProgressPerDay();
+    for (const proj of [...s.designProjects]) {
+      proj.progress += designRate;
+      if (proj.progress >= proj.days) {
+        engine.completeDesign(proj);
+      }
+    }
+    const osPower = s.employees.filter(e => e.role === 'programmer').reduce((a, e) => a + e.skill * (0.5 + e.satisfaction / 200), 0);    for (const proj of [...s.osProjects]) {
       proj.progress += osPower * 0.5;
       proj.ui += osPower * 0.02 * (proj.focus === 'ui' ? 1.6 : 1);
       proj.perf += osPower * 0.018 * (proj.focus === 'perf' ? 1.6 : 1);
@@ -985,7 +1090,24 @@
     };
     const migrations = {
       0: fixCalendar,
-      1: fixCalendar
+      1: fixCalendar,
+      2: (d) => {
+        d.designProjects = Array.isArray(d.designProjects) ? d.designProjects : [];
+        for (const des of (d.designs || [])) {
+          des.model = des.model || des.name;
+          des.generation = des.generation || 1;
+          des.appearance = des.appearance || 'classic';
+          des.colors = Array.isArray(des.colors) ? des.colors : [];
+          des.segment = des.segment || 'mid';
+          des.power = des.power != null ? des.power : 45;
+          des.batteryLife = des.batteryLife != null ? des.batteryLife : null;
+        }
+        for (const p of (d.products || [])) {
+          p.segment = p.segment || 'mid';
+          p.generation = p.generation || 1;
+          p.model = p.model || p.name;
+        }
+      }
     };
     while (v < DATA.SAVE_VERSION) {
       const step = migrations[v];
