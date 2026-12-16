@@ -8,6 +8,8 @@ A small collection of browser games — pure HTML/CSS/JS, no build step, no depe
 - **Tetris** — arrows to move/rotate, space to pause
 - **2048** — arrow keys or swipe
 - **Breakout** — mouse or arrow keys
+- **Device Tycoon** — idle tycoon, autosaves
+- **Mining Tycoon** — idle tycoon, autosaves
 
 Scores persist locally via `localStorage`.
 
