@@ -4,240 +4,213 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <meta name="description" content="Device Tycoon — build a device empire from a workbench to an orbital foundry" />
+  <meta name="description" content="Device Tycoon — found a tech company, design devices, develop chips and operating systems, build factories, and conquer the global market." />
   <meta name="theme-color" content="#0f1220" />
   <title>Device Tycoon</title>
   <link rel="stylesheet" href="../style.css" />
   <style>
-    .tycoon-wrap { max-width: 720px; width: 100%; }
-    .money {
-      font-size: 2rem;
-      font-weight: 800;
-      text-align: center;
-      margin: 0.5rem 0;
+    :root {
+      --dt-bg: #0d1020;
+      --dt-panel: #171b31;
+      --dt-panel2: #1e2340;
+      --dt-border: rgba(255,255,255,0.09);
+      --dt-text: #eef0ff;
+      --dt-muted: #9aa0c3;
+      --dt-accent: #7c5cff;
+      --dt-accent2: #5c7cff;
+      --dt-ok: #69db7c;
+      --dt-bad: #ff6b6b;
+      --dt-warn: #ffd43b;
+      --dt-grid: #262b47;
+      --dt-shadow: 0 10px 30px rgba(0,0,0,0.35);
     }
-    .money small { color: var(--muted); font-size: 1rem; font-weight: 400; }
-    .click-zone {
+    body.dt-light {
+      --dt-bg: #f2f4fb;
+      --dt-panel: #ffffff;
+      --dt-panel2: #eef0fa;
+      --dt-border: rgba(20,25,60,0.12);
+      --dt-text: #1c2140;
+      --dt-muted: #6a7194;
+      --dt-grid: #dfe3f2;
+      --dt-shadow: 0 10px 24px rgba(30,40,90,0.12);
+    }
+    html, body { height: 100%; }
+    body.dt-app {
       display: block;
-      margin: 0.75rem auto;
-      padding: 1.1rem 2.4rem;
-      font-size: 1.2rem;
-      border: none;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #7c5cff, #5c7cff);
-      color: white;
-      cursor: pointer;
+      padding: 0;
+      background: var(--dt-bg);
+      color: var(--dt-text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: background 0.25s ease;
     }
-    .click-zone:active { transform: scale(0.97); }
-    .shop {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 0.6rem;
-      margin-top: 1rem;
+    .dt-layout { display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    .dt-sidebar {
+      width: 220px; flex-shrink: 0; background: var(--dt-panel);
+      border-right: 1px solid var(--dt-border);
+      padding: 1rem 0.75rem; position: sticky; top: 0; height: 100vh; overflow-y: auto;
     }
-    .item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.75rem;
-      background: var(--panel);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 10px;
-      padding: 0.7rem 0.9rem;
+    .dt-logo { display: flex; gap: 0.65rem; align-items: center; padding: 0.35rem 0.5rem 1rem; }
+    .dt-logo > span { font-size: 1.7rem; }
+    .dt-sb-tier { color: var(--dt-muted); font-size: 0.72rem; }
+    .dt-nav-group { margin-bottom: 0.9rem; }
+    .dt-nav-group-label { color: var(--dt-muted); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.09em; padding: 0.3rem 0.6rem; }
+    .dt-nav-btn {
+      display: flex; align-items: center; gap: 0.6rem; width: 100%;
+      background: none; border: none; color: var(--dt-text); font: inherit; font-size: 0.88rem;
+      padding: 0.5rem 0.65rem; border-radius: 8px; cursor: pointer; text-align: left;
     }
-    .item .info h3 { font-size: 0.95rem; }
-    .item .info p { color: var(--muted); font-size: 0.78rem; }
-    .item button {
-      background: var(--accent);
-      color: white;
-      border: none;
-      border-radius: 8px;
-      padding: 0.45rem 0.8rem;
-      font-size: 0.85rem;
-      cursor: pointer;
-      white-space: nowrap;
+    .dt-nav-btn:hover { background: var(--dt-panel2); }
+    .dt-nav-btn.active { background: linear-gradient(135deg, var(--dt-accent), var(--dt-accent2)); color: #fff; }
+
+    /* Main + topbar */
+    .dt-main { flex: 1; min-width: 0; }
+    .dt-topbar {
+      position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+      background: color-mix(in srgb, var(--dt-bg) 85%, transparent); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--dt-border); padding: 0.65rem 1.25rem;
     }
-    .item button:disabled { opacity: 0.4; cursor: not-allowed; }
-    .item .count { color: var(--muted); font-size: 0.8rem; min-width: 2.4rem; text-align: right; }
-    .toast {
-      position: fixed;
-      pointer-events: none;
-      font-weight: 700;
-      color: #8ef0a4;
-      animation: rise 0.9s ease-out forwards;
-      z-index: 5;
+    .dt-burger { display: none; background: none; border: 1px solid var(--dt-border); color: var(--dt-text); border-radius: 8px; padding: 0.35rem 0.6rem; cursor: pointer; font-size: 1rem; }
+    .dt-date { font-weight: 700; font-size: 0.95rem; min-width: 110px; }
+    .dt-topbar-money { font-weight: 800; font-size: 1.05rem; color: var(--dt-ok); }
+    .dt-topbar-money.dt-neg { color: var(--dt-bad); }
+    .dt-rep { color: var(--dt-muted); font-size: 0.9rem; }
+    .dt-spacer { flex: 1; }
+    .dt-speed { display: flex; gap: 0.3rem; }
+    .dt-speed button {
+      background: var(--dt-panel); border: 1px solid var(--dt-border); color: var(--dt-muted);
+      border-radius: 8px; padding: 0.3rem 0.65rem; cursor: pointer; font-size: 0.85rem; font-weight: 700;
     }
-    @keyframes rise { to { transform: translateY(-60px); opacity: 0; } }
+    .dt-speed button.active { background: var(--dt-accent); color: #fff; border-color: var(--dt-accent); }
+    .dt-view { padding: 1.25rem; max-width: 1200px; margin: 0 auto; }
+
+    /* Cards & layout */
+    .dt-card { background: var(--dt-panel); border: 1px solid var(--dt-border); border-radius: 12px; padding: 0.9rem 1rem; margin-bottom: 0.75rem; box-shadow: var(--dt-shadow); }
+    .dt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+    .dt-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; align-items: start; }
+    .dt-grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0.75rem; }
+    .dt-grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.75rem; }
+    .dt-h3 { margin: 1.1rem 0 0.55rem; font-size: 1rem; }
+    .dt-stat-label { color: var(--dt-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .dt-stat-value { font-size: 1.45rem; font-weight: 800; margin: 0.15rem 0; }
+    .dt-stat-sub { color: var(--dt-muted); font-size: 0.78rem; }
+    .dt-muted { color: var(--dt-muted); }
+    .dt-small { font-size: 0.76rem; }
+    .dt-ok { color: var(--dt-ok); }
+    .dt-bad { color: var(--dt-bad); }
+    .dt-dim { opacity: 0.55; }
+    .dt-row { display: flex; gap: 0.7rem; align-items: center; justify-content: space-between; }
+    .dt-row-mini { display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; padding: 0.28rem 0; font-size: 0.85rem; }
+    .dt-row-mini div:first-child { flex: 0 0 42%; }
+    .dt-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+    /* Controls */
+    .dt-btn {
+      background: var(--dt-panel2); color: var(--dt-text); border: 1px solid var(--dt-border);
+      border-radius: 8px; padding: 0.42rem 0.8rem; font: inherit; font-size: 0.84rem; cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+    .dt-btn:hover { filter: brightness(1.15); }
+    .dt-btn:active { transform: scale(0.97); }
+    .dt-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .dt-btn-primary { background: linear-gradient(135deg, var(--dt-accent), var(--dt-accent2)); border: none; color: #fff; font-weight: 700; }
+    .dt-btn-danger { background: var(--dt-bad); border: none; color: #fff; font-weight: 700; }
+    .dt-full { width: 100%; margin-top: 0.6rem; }
+    .dt-input, select.dt-input {
+      width: 100%; background: var(--dt-panel2); color: var(--dt-text); border: 1px solid var(--dt-border);
+      border-radius: 8px; padding: 0.45rem 0.6rem; font: inherit; font-size: 0.86rem; margin-bottom: 0.55rem;
+    }
+    .dt-label { display: block; color: var(--dt-muted); font-size: 0.76rem; margin: 0.45rem 0 0.25rem; }
+    .dt-range { width: 100%; accent-color: var(--dt-accent); margin-bottom: 0.4rem; }
+    .dt-check { display: inline-flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; margin: 0.15rem 0.8rem 0.15rem 0; }
+    .dt-checks { display: flex; flex-wrap: wrap; }
+    .dt-check-grid { display: flex; flex-wrap: wrap; gap: 0.1rem 0.4rem; margin-bottom: 0.4rem; }
+    .dt-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
+    .dt-tab { background: var(--dt-panel); border: 1px solid var(--dt-border); color: var(--dt-muted); border-radius: 999px; padding: 0.35rem 0.85rem; cursor: pointer; font: inherit; font-size: 0.82rem; }
+    .dt-tab.active { background: var(--dt-accent); color: #fff; border-color: var(--dt-accent); }
+
+    /* Tables */
+    .dt-table-wrap { overflow-x: auto; }
+    .dt-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .dt-table th { text-align: left; color: var(--dt-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--dt-border); }
+    .dt-table td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--dt-border); vertical-align: middle; }
+    .dt-table-sm { font-size: 0.78rem; }
+    .dt-player-row { background: color-mix(in srgb, var(--dt-accent) 12%, transparent); }
+    .dt-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.3rem; }
+
+    /* Bars, specs, feed */
+    .dt-bar { flex: 1; height: 8px; border-radius: 5px; background: var(--dt-grid); overflow: hidden; min-width: 60px; }
+    .dt-bar > div { height: 100%; border-radius: 5px; transition: width 0.4s ease; }
+    .dt-specs { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin: 0.4rem 0; font-size: 0.8rem; color: var(--dt-muted); }
+    .dt-specs strong, .dt-specs-big strong { color: var(--dt-text); }
+    .dt-specs-big { font-size: 1rem; }
+    .dt-feed { max-height: 320px; overflow-y: auto; }
+    .dt-feed-item { display: flex; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid var(--dt-border); font-size: 0.84rem; }
+    .dt-feed-item time { color: var(--dt-muted); font-size: 0.7rem; }
+    .dt-design-head { display: flex; gap: 0.6rem; align-items: center; }
+    .dt-design-icon { font-size: 1.6rem; }
+    .dt-emp { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid var(--dt-border); align-items: center; }
+    .dt-emp-side { display: flex; flex-direction: column; gap: 0.3rem; width: 150px; }
+
+    /* Toasts */
+    .dt-toasts { position: fixed; bottom: 1rem; right: 1rem; z-index: 100; display: flex; flex-direction: column; gap: 0.5rem; max-width: 340px; }
+    .dt-toast { display: flex; gap: 0.6rem; align-items: center; background: var(--dt-panel); color: var(--dt-text); border: 1px solid var(--dt-border); border-left: 3px solid var(--dt-accent); border-radius: 10px; padding: 0.6rem 0.85rem; font-size: 0.85rem; box-shadow: var(--dt-shadow); animation: dt-in 0.25s ease; }
+    .dt-toast-success { border-left-color: var(--dt-ok); }
+    .dt-toast-warn { border-left-color: var(--dt-warn); }
+    .dt-toast.dt-out { opacity: 0; transform: translateX(20px); transition: all 0.3s ease; }
+    @keyframes dt-in { from { opacity: 0; transform: translateY(10px); } }
+
+    /* Modal */
+    .dt-modal-wrap { position: fixed; inset: 0; background: rgba(8,10,22,0.7); display: flex; align-items: center; justify-content: center; z-index: 90; padding: 1rem; }
+    .dt-modal { background: var(--dt-panel); border: 1px solid var(--dt-border); border-radius: 14px; width: min(560px, 100%); max-height: 88vh; overflow-y: auto; box-shadow: var(--dt-shadow); animation: dt-in 0.2s ease; }
+    .dt-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 0.9rem 1.1rem 0.4rem; }
+    .dt-modal-head h3 { font-size: 1.05rem; }
+    .dt-modal-x { background: none; border: none; color: var(--dt-muted); font-size: 1rem; cursor: pointer; }
+    .dt-modal-body { padding: 0.4rem 1.1rem; }
+    .dt-modal-foot { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.6rem 1.1rem 1rem; }
+    .dt-logo-grid { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0 0.6rem; }
+    .dt-logo-opt { background: var(--dt-panel2); border: 1px solid var(--dt-border); color: var(--dt-text); border-radius: 10px; padding: 0.45rem 0.7rem; font-size: 1.15rem; cursor: pointer; }
+    .dt-logo-opt.active { border-color: var(--dt-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dt-accent) 40%, transparent); }
+    .dt-logo-opt .dt-small { font-size: 0.66rem; }
+    .dt-event { border-left: 3px solid var(--dt-warn); }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .dt-sidebar { position: fixed; left: -240px; z-index: 50; transition: left 0.25s ease; }
+      .dt-sidebar.open { left: 0; box-shadow: var(--dt-shadow); }
+      .dt-burger { display: block; }
+      .dt-cols { grid-template-columns: 1fr; }
+      .dt-view { padding: 0.9rem; }
+      .dt-emp-side { width: 110px; }
+    }
   </style>
 </head>
-<body>
-  <div class="game-shell tycoon-wrap">
-    <h1>📱 Device Tycoon <a href="../index.html">← Arcade</a></h1>
-    <div class="money"><span id="money">$0</span> <small id="cps">+ $0/s</small></div>
-    <button class="click-zone" id="assemble">🔧 Assemble device</button>
-    <div class="shop" id="shop"></div>
-    <p style="color: var(--muted); font-size: 0.8rem; margin-top: 1rem;">
-      Click to assemble devices by hand, then buy lines to automate. Progress saves automatically.
-      <button id="reset" style="background:none;border:none;color:#ff6b6b;cursor:pointer;font-size:0.8rem;text-decoration:underline;">Reset save</button>
-    </p>
+<body class="dt-app">
+  <div class="dt-layout">
+    <aside class="dt-sidebar" id="dt-sidebar"></aside>
+    <main class="dt-main">
+      <div class="dt-topbar">
+        <button class="dt-burger" onclick="document.getElementById('dt-sidebar').classList.toggle('open')">☰</button>
+        <span class="dt-date" id="dt-date">—</span>
+        <span class="dt-topbar-money" id="dt-money">$0</span>
+        <span class="dt-rep" id="dt-rep">⭐ —</span>
+        <span class="dt-spacer"></span>
+        <a href="../index.html" style="color:var(--dt-muted);font-size:0.85rem;text-decoration:none;">← Arcade</a>
+        <div class="dt-speed">
+          <button data-speed="0" onclick="DT_ENGINE.setSpeed(0)" title="Pause">⏸</button>
+          <button data-speed="1" onclick="DT_ENGINE.setSpeed(1)" title="Normal speed">1×</button>
+          <button data-speed="2" onclick="DT_ENGINE.setSpeed(2)" title="Fast">2×</button>
+          <button data-speed="4" onclick="DT_ENGINE.setSpeed(4)" title="Very fast">4×</button>
+        </div>
+      </div>
+      <div class="dt-view" id="dt-view"></div>
+    </main>
   </div>
+  <div class="dt-toasts" id="dt-toasts"></div>
 
-<script>
-const moneyEl = document.getElementById('money');
-const cpsEl = document.getElementById('cps');
-const shopEl = document.getElementById('shop');
-const assembleBtn = document.getElementById('assemble');
-const resetBtn = document.getElementById('reset');
-
-const lines = [
-  {id: 'hand', name: 'Workbench', desc: 'A steady pair of hands', cps: 0.5, cost: 15},
-  {id: 'line', name: 'Assembly Line', desc: 'Devices on a conveyor belt', cps: 4, cost: 120},
-  {id: 'robot', name: 'Robot Arm', desc: 'Precision soldering at scale', cps: 24, cost: 900},
-  {id: 'factory', name: 'Smart Factory', desc: 'Fully automated production', cps: 130, cost: 7500},
-  {id: 'corp', name: 'Global Megacorp', desc: 'Devices ship themselves', cps: 800, cost: 60000},
-  {id: 'orbit', name: 'Orbital Foundry', desc: 'Manufacturing in space', cps: 5000, cost: 500000}
-];
-
-const upgrades = [
-  {id: 'toolkit', name: 'Pro Toolkit', desc: 'Double manual assembly income', cost: 100},
-  {id: 'ergo', name: 'Ergonomic Workshop', desc: 'Double manual assembly income again', cost: 5000, needs: 'toolkit'},
-  {id: 'ai', name: 'AI Optimization', desc: '+25% income from all lines', cost: 25000, needs: 'ergo'}
-];
-
-let state;
-function freshState() {
-  return {money: 0, clicks: 0, counts: {}, upg: {}, total: 0};
-}
-
-function load() {
-  try {
-    const raw = localStorage.getItem('device-tycoon');
-    state = raw ? {...freshState(), ...JSON.parse(raw)} : freshState();
-  } catch (e) { state = freshState(); }
-}
-
-function save() {
-  localStorage.setItem('device-tycoon', JSON.stringify(state));
-}
-
-function costOf(line) {
-  const n = state.counts[line.id] || 0;
-  return Math.floor(line.cost * Math.pow(1.15, n));
-}
-
-function manualIncome() {
-  let inc = 1 + state.total * 0.01;
-  if (state.upg.toolkit) inc *= 2;
-  if (state.upg.ergo) inc *= 2;
-  return inc;
-}
-
-function cps() {
-  let base = lines.reduce((sum, l) => sum + (state.counts[l.id] || 0) * l.cps, 0);
-  if (state.upg.ai) base *= 1.25;
-  return base;
-}
-
-function fmt(n) {
-  if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
-  if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
-  if (n >= 1e4) return '$' + (n / 1e3).toFixed(1) + 'K';
-  return '$' + Math.floor(n).toLocaleString();
-}
-
-function renderShop() {
-  shopEl.innerHTML = '';
-  lines.forEach(l => {
-    const owned = state.counts[l.id] || 0;
-    const cost = costOf(l);
-    const row = document.createElement('div');
-    row.className = 'item';
-    row.innerHTML = `
-      <div class="info"><h3>${l.name}</h3><p>${l.desc} · $${l.cps}/s each</p></div>
-      <span class="count">×${owned}</span>
-      <button data-buy="${l.id}" ${state.money < cost ? 'disabled' : ''}>${fmt(cost)}</button>`;
-    shopEl.appendChild(row);
-  });
-  upgrades.forEach(u => {
-    if (u.needs && !state.upg[u.needs]) return;
-    if (state.upg[u.id]) return;
-    const row = document.createElement('div');
-    row.className = 'item';
-    row.style.borderColor = '#7c5cff';
-    row.innerHTML = `
-      <div class="info"><h3>⭐ ${u.name}</h3><p>${u.desc}</p></div>
-      <button data-upg="${u.id}" ${state.money < u.cost ? 'disabled' : ''}>${fmt(u.cost)}</button>`;
-    shopEl.appendChild(row);
-  });
-}
-
-function update() {
-  moneyEl.textContent = fmt(state.money);
-  cpsEl.textContent = '+ ' + fmt(cps()).slice(0) + '/s';
-  shopEl.querySelectorAll('button').forEach(b => {
-    if (b.dataset.buy) b.disabled = state.money < costOf(lines.find(l => l.id === b.dataset.buy));
-    if (b.dataset.upg) b.disabled = state.money < upgrades.find(u => u.id === b.dataset.upg).cost;
-  });
-}
-
-function pop(text, x, y) {
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.textContent = text;
-  t.style.left = (x - 20) + 'px';
-  t.style.top = (y - 30) + 'px';
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 900);
-}
-
-assembleBtn.addEventListener('click', e => {
-  const inc = manualIncome();
-  state.money += inc;
-  state.clicks++;
-  pop('+' + fmt(inc), e.clientX, e.clientY);
-  update();
-});
-
-shopEl.addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  if (b.dataset.buy) {
-    const line = lines.find(l => l.id === b.dataset.buy);
-    const cost = costOf(line);
-    if (state.money < cost) return;
-    state.money -= cost;
-    state.counts[line.id] = (state.counts[line.id] || 0) + 1;
-    state.total += line.cps;
-  }
-  if (b.dataset.upg) {
-    const u = upgrades.find(x => x.id === b.dataset.upg);
-    if (state.money < u.cost) return;
-    state.money -= u.cost;
-    state.upg[u.id] = true;
-  }
-  save();
-  renderShop();
-  update();
-});
-
-resetBtn.addEventListener('click', () => {
-  if (!confirm('Reset all progress?')) return;
-  localStorage.removeItem('device-tycoon');
-  load();
-  renderShop();
-  update();
-});
-
-setInterval(() => {
-  state.money += cps();
-  update();
-}, 1000);
-
-setInterval(save, 5000);
-
-load();
-renderShop();
-update();
-</script>
+  <script src="dt/data.js"></script>
+  <script src="dt/engine.js"></script>
+  <script src="dt/ui.js"></script>
 </body>
 </html>

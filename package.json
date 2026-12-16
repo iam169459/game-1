@@ -5,12 +5,16 @@
   "type": "module",
   "description": "Browser game arcade with a global leaderboard backend",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node tests/dt-engine.test.cjs && node tests/dt-ui.test.cjs"
   },
   "dependencies": {
     "express": "^4.21.2"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
   }
 }
