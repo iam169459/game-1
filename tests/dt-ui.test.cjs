@@ -1,0 +1,124 @@
+// UI smoke test with jsdom: load the real page, start a game, visit every view.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'games/device-tycoon.html'), 'utf8');
+
+const virtualConsole = new (require('jsdom').VirtualConsole)();
+let consoleErrors = [];
+virtualConsole.on('error', (...a) => consoleErrors.push(a.join(' ')));
+virtualConsole.on('jsdomError', (e) => { if (!/Not implemented/.test(e.message)) consoleErrors.push('jsdomError: ' + e.message); });
+
+const dom = new JSDOM(html, {
+  url: 'http://localhost/games/device-tycoon.html',
+  runScripts: 'outside-only',
+  pretendToBeVisual: true,
+  virtualConsole
+});
+const { window } = dom;
+global.window = window;
+
+window.localStorage.clear();
+window.eval(fs.readFileSync(path.join(root, 'games/dt/data.js'), 'utf8'));
+window.eval(fs.readFileSync(path.join(root, 'games/dt/engine.js'), 'utf8'));
+window.eval(fs.readFileSync(path.join(root, 'games/dt/ui.js'), 'utf8'));
+
+let failures = 0;
+const check = (name, cond, detail) => {
+  if (cond) console.log('  ✔ ' + name + (detail ? ' — ' + detail : ''));
+  else { failures++; console.log('  ✘ FAIL: ' + name + (detail ? ' — ' + detail : '')); }
+};
+
+// simulate DOMContentLoaded
+window.document.dispatchEvent(new window.Event('DOMContentLoaded', { bubbles: true }));
+
+const E = window.DT_ENGINE;
+const UI = window.DT_UI;
+
+check('startup modal shown', !!window.document.getElementById('dt-modal'));
+check('engine state seeded for startup', !!E.state);
+
+// start a company through the modal
+window.document.getElementById('dt-start-name').value = 'SmokeTech';
+UI._startNew();
+check('new game started from modal', E.state.meta.companyName === 'SmokeTech');
+check('modal closed after start', !window.document.getElementById('dt-modal'));
+check('sidebar built', window.document.querySelectorAll('.dt-nav-btn').length >= 13);
+check('dashboard rendered', window.document.getElementById('dt-view').innerHTML.includes('Company valuation'));
+
+// set up playable state quickly via engine API (as a player would over days)
+const s = E.state;
+const bp = { processor: 'p_a2', ram: 'r_2', storage: 's_2', display: 'd_2', battery: 'b_2', camera: 'c_2', materials: 'm_2', connectivity: 'w_2', os: 'os:stock' };
+const st = E.computeDesign('smartphone', bp);
+s.designs.push({ id: 'dsn_ui', type: 'smartphone', name: 'UI One', parts: bp, ...st });
+E.buildFactory('asia', 'UI Plant', 2);
+E.hireWorkerBatch(s.factories[0].id, 12);
+E.launchProduct('dsn_ui', 300, null);
+E.addProductionJob(s.factories[0].id, 'dsn_ui', 2000);
+E.startResearch('proc1');
+E.startChipProject('SmokeChip', 'arm', 4, 2.4, 'n12');
+E.startOsProject('SmokeOS', 60000, 'ui');
+E.startCampaign('social', 'na', null);
+for (let i = 0; i < 35; i++) E.tick();
+
+// navigate every view and confirm non-empty render
+const views = ['dashboard', 'products', 'design', 'chips', 'oslab', 'research', 'factories', 'employees', 'marketing', 'market', 'world', 'finance', 'settings'];
+for (const v of views) {
+  try {
+    UI.nav(v);
+    const html2 = window.document.getElementById('dt-view').innerHTML;
+    check('view renders: ' + v, html2.length > 200, html2.length + ' chars');
+  } catch (e) {
+    check('view renders: ' + v, false, e.message);
+  }
+}
+
+// interactions
+try {
+  UI.nav('design');
+  UI.designType('laptop');
+  check('design studio switches type', window.document.getElementById('dt-view').innerHTML.includes('Laptop'));
+  const preview = window.document.getElementById('dt-design-preview');
+  check('design preview computes', preview && preview.innerHTML.includes('Unit cost'));
+  UI.saveDesign();
+  check('design saved from UI', s.designs.some(d => d.type === 'laptop'));
+} catch (e) { check('design studio interactions', false, e.message); }
+
+try {
+  UI.nav('market');
+  UI.marketTab = 'console';
+  UI.render(true);
+  check('market tab switch renders', window.document.getElementById('dt-view').innerHTML.includes('Game Console'));
+} catch (e) { check('market interactions', false, e.message); }
+
+try {
+  UI.nav('settings');
+  UI.toggleTheme();
+  check('theme toggle switches to light', window.document.body.classList.contains('dt-light'));
+  UI.toggleTheme();
+  check('theme toggle switches back', !window.document.body.classList.contains('dt-light'));
+} catch (e) { check('settings interactions', false, e.message); }
+
+try {
+  UI.saveSlot(1);
+  check('save from UI works', !!window.localStorage.getItem('dtc-slot-1'));
+  UI.loadSlot(1) || true;
+} catch (e) { check('save interactions', false, e.message); }
+
+try {
+  UI.priceModal(s.products[0].id);
+  const input = window.document.getElementById('dt-new-price');
+  input.value = '350';
+  window.document.querySelector('[data-modal-btn="1"]').click();
+  check('price modal applies', s.products[0].price === 350);
+} catch (e) { check('price modal', false, e.message); }
+
+check('no console errors during smoke test', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | ') || 'clean');
+
+console.log('');
+if (failures) { console.log('❌ ' + failures + ' UI FAILURES'); process.exit(1); }
+console.log('✅ UI smoke test passed');
+process.exit(0);

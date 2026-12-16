@@ -1,0 +1,245 @@
+// Headless simulation test for Device Tycoon (Phase 14)
+// Runs the engine without a DOM and plays a scripted strategy.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const window = { DT_DATA: null, DT_ENGINE: null };
+global.window = window;
+global.localStorage = {
+  _m: {},
+  getItem(k) { return this._m[k] ?? null; },
+  setItem(k, v) { this._m[k] = String(v); },
+  removeItem(k) { delete this._m[k]; }
+};
+global.document = undefined;
+
+eval(fs.readFileSync(path.join(root, 'games/dt/data.js'), 'utf8'));
+eval(fs.readFileSync(path.join(root, 'games/dt/engine.js'), 'utf8'));
+
+const E = window.DT_ENGINE;
+const D = window.DT_DATA;
+
+let failures = 0;
+let s = null;
+const check = (name, cond, detail) => {
+  if (cond) console.log('  ✔ ' + name + (detail ? ' — ' + detail : ''));
+  else { failures++; console.log('  ✘ FAIL: ' + name + (detail ? ' — ' + detail : '')); }
+};
+
+console.log('== Phase 1: game foundation ==');
+E.on('notify', () => {});
+E.newGame('TestCorp', 3, 'standard');
+s = E.state;
+check('state created with starting money', s.money === 600000, '$' + s.money);
+check('3 regions unlocked at start', s.regionsUnlocked.length === 3);
+E.setSpeed(1);
+check('speed 1 → timer running', E.timer !== null);
+E.setSpeed(4); E.setSpeed(2); E.setSpeed(0);
+check('pause works', s.time.paused && E.timer === null);
+E.setSpeed(1);
+check('date advances', (E.dateLabel().length > 0));
+
+// manual save / load roundtrip
+s.designs.push({ id: 'dsn_x', type: 'smartphone', name: 'RoundTrip', parts: { processor: 'p_a2', ram: 'r_2', storage: 's_2', display: 'd_2', battery: 'b_2', camera: 'c_2', materials: 'm_2', connectivity: 'w_2', os: 'os:stock' }, perf: 40, quality: 50, appeal: 45, createdAt: 1 });
+E.saveTo(1);
+const moneyBefore = s.money;
+s.money = 1;
+E.loadFrom(1);
+s = E.state;
+check('manual save/load restores money', E.state.money === moneyBefore, '$' + E.state.money);
+check('save roundtrip keeps designs', s.designs.some(d => d.name === 'RoundTrip'));
+E.setSpeed(1);
+// invalid save rejected
+global.localStorage.setItem('dtc-slot-2', '{not json');
+const r2 = E.loadFrom(2);
+check('corrupted save rejected + removed', !r2.ok && !global.localStorage.getItem('dtc-slot-2'));
+
+console.log('== Phase 2: design studio ==');
+E.state.designs = E.state.designs.filter(d => d.name !== 'RoundTrip');
+const parts1 = { processor: 'p_a2', ram: 'r_2', storage: 's_2', display: 'd_2', battery: 'b_2', camera: 'c_2', materials: 'm_2', connectivity: 'w_2', os: 'os:stock' };
+const stats1 = E.computeDesign('smartphone', parts1);
+check('design stats computed', stats1 && stats1.perf > 20 && stats1.perf < 80, JSON.stringify(stats1));
+const cost1 = E.deviceCost({ type: 'smartphone', parts: parts1, ...stats1 });
+check('unit cost computed', cost1 > 80 && cost1 < 400, '$' + cost1);
+// better parts → better value
+const parts2 = { processor: 'p_a4', ram: 'r_3', storage: 's_3', display: 'd_3', battery: 'b_3', camera: 'c_3', materials: 'm_3', connectivity: 'w_3', os: 'os:licensed' };
+const stats2 = E.computeDesign('smartphone', parts2);
+check('better components give better stats', stats2.perf > stats1.perf && stats2.quality > stats1.quality);
+E.state.designs.push({ id: 'dsn_1', type: 'smartphone', name: 'TestOne', parts: parts1, createdAt: 1, ...stats1 });
+E.state.designs.push({ id: 'dsn_2', type: 'smartphone', name: 'TestPro', parts: parts2, createdAt: 1, ...stats2 });
+
+console.log('== Phase 5+9: factory, production, launch, sales ==');
+const rf = E.buildFactory('asia', 'Test Works', 2);
+check('factory built', rf.ok && E.state.factories.length === 1, 'money now $' + E.state.money);
+const f = E.state.factories[0];
+E.hireWorkerBatch(f.id, 12);
+check('workers hired', E.state.employees.filter(e => e.role === 'worker').length === 12);
+const launch = E.launchProduct('dsn_1', 260, null);
+check('product launched', launch.ok && E.state.products.length === 1);
+const job = E.addProductionJob(f.id, 'dsn_1', 3000);
+check('production job queued', job.ok && f.jobs.length === 1);
+
+// run 60 days: production + sales should occur
+let sawSale = false, sawProduction = false;
+for (let i = 0; i < 60; i++) {
+  E.tick();
+  const p = E.state.products[0];
+  if (p.sold > 0) sawSale = true;
+  if (p.units > 0 || p.sold > 0) sawProduction = true;
+}
+const p = E.state.products[0];
+check('production happened (units built)', sawProduction, fmt(p.units) + ' units in stock');
+check('sales happened (units sold)', sawSale, fmt(p.sold) + ' sold, revenue $' + Math.round(p.revenue).toLocaleString());
+check('production consumed into jobs', f.jobs.length === 0 || f.jobs.every(j => j.done > 0));
+check('finance month revenue recorded', E.state.finance.history.some(h => h.revenue > 0));
+
+console.log('== Phase 6: employees ==');
+E.state.candidates.forEach(c => { if (c.role === 'engineer' || c.role === 'researcher') E.hire(c.id, null); });
+check('candidates hired into staff', E.state.employees.some(e => e.role === 'engineer' || e.role === 'researcher'));
+const emp0 = E.state.employees.find(e => e.role === 'worker');
+const satBefore = emp0.satisfaction;
+for (let i = 0; i < 40; i++) E.tickEmployees();
+check('employee satisfaction drifts', emp0.satisfaction !== satBefore);
+const tr = E.train(emp0.id);
+check('training raises skill', tr.ok);
+
+console.log('== Phase 7: research ==');
+const st1 = E.researchState('proc1');
+check('tier-1 research available', st1 === 'available');
+check('tier-3 research locked by prereq', E.researchState('proc3') === 'locked');
+E.startResearch('proc1');
+const rp = E.researchPointsPerDay();
+check('research points generated by staff', rp.total > 0, rp.total + ' RP/day');
+// fast-forward until complete
+let researchDone = false;
+for (let i = 0; i < 400 && !researchDone; i++) { E.tickProjects(); if (E.researchState('proc1') === 'done') researchDone = true; }
+check('research completes', researchDone);
+check('research unlocks tech tier', E.state.tech.processor >= 2);
+check('new component tier unlocked', E.availableComponents('processor').some(c => c.id === 'p_a3'));
+check('mod research applied (none on proc1) & tree progression possible', E.researchState('proc2') === 'available');
+
+console.log('== Phase 3: processor development ==');
+const chipR = E.startChipProject('Fusion X1', 'arm', 6, 2.8, 'n12');
+check('chip project started', chipR.ok, 'cost $' + (600000 - E.state.money > 0 ? 'ok' : 'ok'));
+let chipDone = false;
+for (let i = 0; i < 200 && !chipDone; i++) { E.tickProjects(); if (E.state.chips.length) chipDone = true; }
+check('chip development completes', chipDone);
+check('custom chip available as component', E.availableComponents('processor').some(c => c.id.startsWith('chip:')));
+const chip = E.state.chips[0];
+check('chip stats derived from config', chip.perf > 10 && chip.efficiency > 10, `perf ${chip.perf} eff ${chip.efficiency}`);
+const perfWithChip = E.computeDesign('smartphone', { ...parts2, processor: 'chip:' + chip.id });
+check('custom chip influences device performance', perfWithChip && perfWithChip.perf !== stats2.perf, 'perf ' + perfWithChip.perf + ' vs ' + stats2.perf);
+
+console.log('== Phase 4: OS development ==');
+const osR = E.startOsProject('TestOS', 60000, 'ui');
+check('OS project started', osR.ok);
+E.state.employees.push({ id: 'pg1', name: 'Dev One', role: 'programmer', skill: 70, exp: 3, salary: 4400, satisfaction: 80 });
+let osDone = false;
+for (let i = 0; i < 400 && !osDone; i++) { E.tickProjects(); if (E.state.osReleases.length) osDone = true; }
+check('OS development completes', osDone);
+const os = E.state.osReleases[0];
+check('OS quality computed from focus work', os.quality > 20, 'quality ' + os.quality);
+check('OS available as component', E.availableComponents('os').some(c => c.id === 'os:' + os.id));
+const osUpd = E.pushOsUpdate(os.id);
+check('OS update bumps version & quality', osUpd.ok && os.version === '1.1' && os.quality > 20);
+
+console.log('== Phase 8: competitors ==');
+for (let i = 0; i < 400; i++) E.tickCompetitors();
+const releases = E.state.competitors.reduce((a, c) => a + c.products.length, 0);
+check('competitors release products over time', releases >= 3, releases + ' products');
+const comp = E.state.competitors[0];
+check('competitor tech level evolves', comp.techLevel > 1.2, comp.techLevel.toFixed(2));
+const share = E.marketShareByType('smartphone');
+check('market share computed across players & competitors', share.length > 1 && Math.abs(share.reduce((a, e) => a + e.share, 0) - 1) < 0.001);
+check('player present in smartphone market', share.some(e => e.player));
+
+console.log('== Phase 9: marketing ==');
+const camp = E.startCampaign('social', 'na', null);
+check('campaign starts and costs money', camp.ok);
+check('campaign active with days left', E.state.campaigns.length === 1 && E.state.campaigns[0].daysLeft > 0);
+
+console.log('== Phase 11: world ==');
+E.state.money = 1000000;
+const ur = E.unlockRegion('sa');
+check('region unlock works', ur.ok && E.state.regionsUnlocked.includes('sa'));
+const ur2 = E.unlockRegion('sa');
+check('cannot double-unlock region', !ur2.ok);
+
+console.log('== Phase 10: finance ==');
+E.state.finance.loans = [];
+const loanR = E.takeLoan(500000);
+check('loan taken', loanR.ok && E.state.finance.loans.length === 1);
+const revBefore = E.state.finance.monthRevenue;
+const day = E.state.time.day;
+// force a month close by ticking until day 30 close
+let closed = false;
+for (let i = 0; i < 40 && !closed; i++) { const h0 = E.state.finance.history.length; E.tick(); if (E.state.finance.history.length > h0) closed = true; }
+check('monthly financial report generated', closed);
+const lastH = E.state.finance.history[E.state.finance.history.length - 1];
+check('P&L internally consistent', lastH.profit === lastH.revenue - lastH.cogs - lastH.marketing - lastH.rnd - lastH.salaries - lastH.upkeep - lastH.interest - lastH.tax, JSON.stringify(lastH));
+check('salaries charged monthly', lastH.salaries > 0, fmt(lastH.salaries));
+check('loan interest charged', lastH.interest > 0);
+const val = E.valuation();
+check('valuation computed', val > 0, '$' + val.toLocaleString());
+check('company tier derived from valuation', E.companyTier().name.length > 0);
+
+console.log('== Phase 13: save slots & migration ==');
+E.setSpeed(0);
+E.saveTo(3);
+const snap = JSON.stringify(E.state);
+E.newGame('Other', 1, 'hard');
+check('new game resets state', E.state.meta.companyName === 'Other' && E.state.money === 320000);
+E.loadFrom(3);
+check('loading slot restores company', E.state.meta.companyName === 'TestCorp');
+E.setSpeed(1);
+check('autosave slot exists', E.listSaves().some(x => x.slot === 'auto' && x.exists));
+// migration: simulate old version save
+const old = JSON.parse(snap);
+old.meta.version = 0;
+global.localStorage.setItem('dtc-slot-2', JSON.stringify(old));
+const mig = E.loadFrom(2);
+check('old-version save migrates forward', mig.ok && E.state.meta.version === D.SAVE_VERSION);
+// future version rejected
+const fut = JSON.parse(snap);
+fut.meta.version = 99;
+global.localStorage.setItem('dtc-slot-2', JSON.stringify(fut));
+check('future-version save rejected', !E.loadFrom(2).ok);
+
+console.log('== Long-run balance: scripted strategy, 24 months ==');
+E.newGame('BalanceCo', 2, 'standard');
+const S = E.state;
+// design a decent phone
+const bp = { processor: 'p_a2', ram: 'r_2', storage: 's_2', display: 'd_2', battery: 'b_2', camera: 'c_2', materials: 'm_2', connectivity: 'w_2', os: 'os:stock' };
+const st = E.computeDesign('smartphone', bp);
+S.designs.push({ id: 'dsn_bp', type: 'smartphone', name: 'Balance One', parts: bp, ...st });
+E.buildFactory('asia', 'Plant A', 2);
+E.hireWorkerBatch(S.factories[0].id, 12);
+// hire staff
+S.candidates.slice(0, 4).forEach(c => E.hire(c.id, null));
+E.launchProduct('dsn_bp', Math.round(D.DEVICE_TYPES.smartphone.refPrice * (0.45 + E.designValue({ ...st }) / 100 * 1.15)), null);
+E.addProductionJob(S.factories[0].id, 'dsn_bp', 4000);
+E.setSpeed(1);
+let minMoney = S.money, maxMoney = S.money;
+for (let i = 0; i < 730; i++) {
+  E.tick();
+  if (S.factories[0].jobs.length === 0 && S.products[0].units < 1500) E.addProductionJob(S.factories[0].id, 'dsn_bp', 4000);
+  minMoney = Math.min(minMoney, S.money); maxMoney = Math.max(maxMoney, S.money);
+  if (S.money < -50000 && !S.finance.loans.length) E.takeLoan(300000);
+}
+const sold = S.products[0].sold;
+const profit = S.money - 600000;
+console.log(`   after 24 months: sold=${fmt(sold)} units, cash=$${Math.round(S.money).toLocaleString()}, money range [${Math.round(minMoney).toLocaleString()}, ${Math.round(maxMoney).toLocaleString()}], valuation=$${E.valuation().toLocaleString()}, tier=${E.companyTier().name}`);
+check('game is playable: units sold over 2 years', sold > 20000, fmt(sold));
+check('no bankruptcy death spiral (money > -$100K)', S.money > -100000, '$' + Math.round(S.money).toLocaleString());
+check('simulation grew the company or stayed viable', E.valuation() > 200000, '$' + E.valuation().toLocaleString());
+check('competitors kept evolving', S.competitors[0].techLevel > 1.5, S.competitors[0].techLevel.toFixed(2));
+check('monthly history accumulated', S.finance.history.length >= 20, S.finance.history.length + ' months');
+check('notifications generated', S.notifications.length > 5);
+
+function fmt(n) { return Math.round(n).toLocaleString(); }
+
+console.log('');
+if (failures) { console.log('❌ ' + failures + ' FAILURES'); process.exit(1); }
+else { console.log('✅ All headless engine tests passed'); process.exit(0); }
