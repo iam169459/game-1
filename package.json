@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Browser game arcade with a global leaderboard backend",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node test/engine.test.mjs"
   },
   "dependencies": {
     "express": "^4.21.2"

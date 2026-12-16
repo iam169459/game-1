@@ -8,10 +8,18 @@ A small collection of browser games — pure HTML/CSS/JS, no build step, no depe
 - **Tetris** — arrows to move/rotate, space to pause
 - **2048** — arrow keys or swipe
 - **Breakout** — mouse or arrow keys
-- **Device Tycoon** — idle tycoon, autosaves
+- **Device Tycoon** — full technology-company simulation: design devices, develop chips and operating systems, run research, manage factories, employees, marketing, world regions and AI competitors. Autosaves with multiple slots.
 - **Mining Tycoon** — idle tycoon, autosaves
 
 Scores persist locally via `localStorage`, and the four arcade games (Snake, Tetris, 2048, Breakout) have a global leaderboard.
+
+## Device Tycoon
+
+A deep browser simulation (see `DEVELOPMENT_PLAN.md` for the architecture and audit). All state lives in `localStorage` with save slots, autosave, versioning and checksum integrity. Engine smoke tests:
+
+```bash
+npm test
+```
 
 ## Backend (global leaderboards)
 
