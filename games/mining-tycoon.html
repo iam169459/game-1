@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta name="description" content="Mining Tycoon — dig from dirt to the Void Rift and automate your mine" />
+  <meta name="theme-color" content="#0f1220" />
+  <title>Mining Tycoon</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .tycoon-wrap { max-width: 720px; width: 100%; }
+    .stats { display: flex; justify-content: center; gap: 1.5rem; margin: 0.5rem 0; font-weight: 700; }
+    .stats small { color: var(--muted); font-weight: 400; }
+    .mine-zone {
+      width: 100%;
+      max-width: 480px;
+      margin: 0.75rem auto;
+      padding: 2rem 1rem;
+      font-size: 1.3rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(160deg, #4a3b2a, #2c2318);
+      color: #ffd9a0;
+      cursor: pointer;
+    }
+    .mine-zone:active { transform: scale(0.98); }
+    .depth-bar {
+      max-width: 480px;
+      margin: 0 auto 1rem;
+      height: 10px;
+      border-radius: 6px;
+      background: #262b47;
+      overflow: hidden;
+    }
+    .depth-bar > div {
+      height: 100%;
+      background: linear-gradient(90deg, #ffa94d, #ff6b6b);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .shop { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.6rem; }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 0.7rem 0.9rem;
+    }
+    .item .info h3 { font-size: 0.95rem; }
+    .item .info p { color: var(--muted); font-size: 0.78rem; }
+    .item button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.45rem 0.8rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .item button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .item .count { color: var(--muted); font-size: 0.8rem; min-width: 2.4rem; text-align: right; }
+    .sell-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.75rem;
+      margin: 0.5rem 0;
+    }
+    .toast {
+      position: fixed;
+      pointer-events: none;
+      font-weight: 700;
+      color: #8ef0a4;
+      animation: rise 0.9s ease-out forwards;
+      z-index: 5;
+    }
+    @keyframes rise { to { transform: translateY(-60px); opacity: 0; } }
+  </style>
+</head>
+<body>
+  <div class="game-shell tycoon-wrap">
+    <h1>⛏️ Mining Tycoon <a href="../index.html">← Arcade</a></h1>
+    <div class="stats">
+      <span>💰 <span id="money">$0</span></span>
+      <span>🪨 <span id="ore">0</span> <small>ore</small></span>
+      <span id="depth-label" style="color:var(--muted);font-weight:400;">Depth 1 — Dirt</span>
+    </div>
+    <div class="depth-bar"><div id="depth-fill"></div></div>
+    <div class="sell-bar">
+      <button class="primary" id="sell">Sell all ore</button>
+      <span style="color:var(--muted);font-size:0.85rem;" id="ore-value">$0.00 per ore</span>
+    </div>
+    <button class="mine-zone" id="mine">⛏️ MINE!</button>
+    <div class="shop" id="shop"></div>
+    <p style="color: var(--muted); font-size: 0.8rem; margin-top: 1rem;">
+      Dig for ore, sell it, hire miners to automate, and dig deeper for richer ore.
+      Progress saves automatically.
+      <button id="reset" style="background:none;border:none;color:#ff6b6b;cursor:pointer;font-size:0.8rem;text-decoration:underline;">Reset save</button>
+    </p>
+  </div>
+
+<script>
+const moneyEl = document.getElementById('money');
+const oreEl = document.getElementById('ore');
+const depthLabel = document.getElementById('depth-label');
+const depthFill = document.getElementById('depth-fill');
+const mineBtn = document.getElementById('mine');
+const sellBtn = document.getElementById('sell');
+const oreValueEl = document.getElementById('ore-value');
+const shopEl = document.getElementById('shop');
+const resetBtn = document.getElementById('reset');
+
+const depths = [
+  {name: 'Dirt', need: 0, mult: 1},
+  {name: 'Copper Vein', need: 250, mult: 2},
+  {name: 'Iron Cavern', need: 1500, mult: 4},
+  {name: 'Gold Seam', need: 8000, mult: 8},
+  {name: 'Crystal Hollow', need: 40000, mult: 16},
+  {name: 'Magma Core', need: 200000, mult: 40},
+  {name: 'Void Rift', need: 1000000, mult: 120}
+];
+
+const hires = [
+  {id: 'pick', name: 'Sharper Pickaxe', desc: '+1 ore per dig', cost: 25},
+  {id: 'drill', name: 'Jackhammer', desc: '+5 ore per dig', cost: 300},
+  {id: 'blaster', name: 'Dynamite', desc: '+25 ore per dig', cost: 3500},
+  {id: 'excavator', name: 'Excavator', desc: '+150 ore per dig', cost: 40000}
+];
+
+const crews = [
+  {id: 'miner', name: 'Miner', desc: 'Mines 1 ore/s', cps: 1, cost: 50},
+  {id: 'crew', name: 'Mining Crew', desc: 'Mines 8 ore/s', cps: 8, cost: 600},
+  {id: 'rig', name: 'Drill Rig', desc: 'Mines 60 ore/s', cps: 60, cost: 8000},
+  {id: 'colony', name: 'Colony', desc: 'Mines 500 ore/s', cps: 500, cost: 120000}
+];
+
+let state;
+function freshState() {
+  return {money: 0, ore: 0, dug: 0, picks: {}, crews: {}};
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem('mining-tycoon');
+    state = raw ? {...freshState(), ...JSON.parse(raw)} : freshState();
+  } catch (e) { state = freshState(); }
+}
+
+function save() {
+  localStorage.setItem('mining-tycoon', JSON.stringify(state));
+}
+
+function depth() {
+  let d = depths[0];
+  for (const dep of depths) if (state.dug >= dep.need) d = dep;
+  return d;
+}
+
+function nextDepth() {
+  const i = depths.indexOf(depth());
+  return depths[i + 1] || null;
+}
+
+function perClick() {
+  const base = 1 + hires.reduce((s, h) => s + (state.picks[h.id] || 0) * Number(h.desc.match(/\+(\d+)/)[1]), 0);
+  return base * depth().mult;
+}
+
+function orePerSec() {
+  return crews.reduce((s, c) => s + (state.crews[c.id] || 0) * c.cps, 0) * depth().mult;
+}
+
+function orePrice() {
+  return 0.5 * depth().mult;
+}
+
+function fmtMoney(n) {
+  if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e4) return '$' + (n / 1e3).toFixed(1) + 'K';
+  return '$' + n.toLocaleString(undefined, {maximumFractionDigits: 0});
+}
+
+function fmtNum(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e4) return (n / 1e3).toFixed(1) + 'K';
+  return Math.floor(n).toLocaleString();
+}
+
+function hireCost(item, map) {
+  return Math.floor(item.cost * Math.pow(1.15, map[item.id] || 0));
+}
+
+function renderShop() {
+  shopEl.innerHTML = '';
+  const section = (title, items, map, kind) => {
+    const h = document.createElement('h3');
+    h.style.cssText = 'grid-column:1/-1;color:var(--muted);font-size:0.8rem;text-transform:uppercase;letter-spacing:0.08em;margin-top:0.5rem;';
+    h.textContent = title;
+    shopEl.appendChild(h);
+    items.forEach(item => {
+      const owned = map[item.id] || 0;
+      const cost = hireCost(item, map);
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.innerHTML = `
+        <div class="info"><h3>${item.name}</h3><p>${item.desc}</p></div>
+        <span class="count">×${owned}</span>
+        <button data-kind="${kind}" data-id="${item.id}" ${state.money < cost ? 'disabled' : ''}>${fmtMoney(cost)}</button>`;
+      shopEl.appendChild(row);
+    });
+  };
+  section('Dig upgrades', hires, state.picks, 'pick');
+  section('Hire crews (automated)', crews, state.crews, 'crew');
+}
+
+function update() {
+  const d = depth();
+  const nd = nextDepth();
+  moneyEl.textContent = fmtMoney(state.money);
+  oreEl.textContent = fmtNum(state.ore);
+  depthLabel.textContent = 'Depth ' + (depths.indexOf(d) + 1) + ' — ' + d.name;
+  depthFill.style.width = nd ? Math.min(100, ((state.dug - d.need) / (nd.need - d.need)) * 100) + '%' : '100%';
+  oreValueEl.textContent = '$' + orePrice().toFixed(2) + ' per ore · ' + fmtNum(orePerSec()) + ' ore/s';
+  sellBtn.disabled = state.ore < 1;
+  shopEl.querySelectorAll('button').forEach(b => {
+    const item = (b.dataset.kind === 'pick' ? hires : crews).find(i => i.id === b.dataset.id);
+    b.disabled = state.money < hireCost(item, b.dataset.kind === 'pick' ? state.picks : state.crews);
+  });
+}
+
+function pop(text, x, y) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = text;
+  t.style.left = (x - 20) + 'px';
+  t.style.top = (y - 30) + 'px';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 900);
+}
+
+mineBtn.addEventListener('click', e => {
+  const got = perClick();
+  state.ore += got;
+  state.dug += got;
+  pop('+' + fmtNum(got) + ' ore', e.clientX, e.clientY);
+  update();
+});
+
+sellBtn.addEventListener('click', e => {
+  const value = state.ore * orePrice();
+  if (value < 1) return;
+  state.money += value;
+  pop('Sold for ' + fmtMoney(value), e.clientX, e.clientY);
+  state.ore = 0;
+  save();
+  renderShop();
+  update();
+});
+
+shopEl.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const isPick = b.dataset.kind === 'pick';
+  const items = isPick ? hires : crews;
+  const map = isPick ? state.picks : state.crews;
+  const item = items.find(i => i.id === b.dataset.id);
+  const cost = hireCost(item, map);
+  if (state.money < cost) return;
+  state.money -= cost;
+  map[item.id] = (map[item.id] || 0) + 1;
+  save();
+  renderShop();
+  update();
+});
+
+resetBtn.addEventListener('click', () => {
+  if (!confirm('Reset all progress?')) return;
+  localStorage.removeItem('mining-tycoon');
+  load();
+  renderShop();
+  update();
+});
+
+setInterval(() => {
+  const got = orePerSec();
+  state.ore += got;
+  state.dug += got;
+  update();
+}, 1000);
+
+setInterval(save, 5000);
+
+load();
+renderShop();
+update();
+</script>
+</body>
+</html>

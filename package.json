@@ -1,0 +1,16 @@
+{
+  "name": "game-1",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser game arcade with a global leaderboard backend",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

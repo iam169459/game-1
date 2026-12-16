@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta name="description" content="Breakout — smash every brick and top the global leaderboard" />
+  <meta name="theme-color" content="#0f1220" />
+  <title>Breakout</title>
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body data-leaderboard="breakout">
+  <div class="game-shell">
+    <h1>🕹️ Breakout <a href="../index.html">← Arcade</a></h1>
+    <div class="statusbar">
+      <span>Score: <strong id="score">0</strong></span>
+      <span>Lives: <strong id="lives">3</strong></span>
+      <span>Best: <strong id="best">0</strong></span>
+    </div>
+    <canvas id="board" width="480" height="360"></canvas>
+    <p style="color: var(--muted); margin-top: 0.75rem;">Move the mouse or use ← → to control the paddle.</p>
+  </div>
+
+  <div id="leaderboard" class="lb-panel"></div>
+
+  <div class="overlay" id="overlay">
+    <h2 id="overlay-title">Breakout</h2>
+    <p id="overlay-text">Press Start to play</p>
+    <button class="primary" id="overlay-btn">Start</button>
+  </div>
+
+<script>
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlay-title');
+const overlayText = document.getElementById('overlay-text');
+const overlayBtn = document.getElementById('overlay-btn');
+
+const cols = 8, brickRows = 5, brickW = 54, brickH = 16, brickGap = 5;
+const brickOffsetX = (canvas.width - cols * (brickW + brickGap) + brickGap) / 2;
+const brickOffsetY = 40;
+
+let paddle, ball, bricks, score, lives, best, raf, playing;
+best = Number(localStorage.getItem('breakout-best') || 0);
+bestEl.textContent = best;
+
+function makeBricks() {
+  bricks = [];
+  for (let r = 0; r < brickRows; r++)
+    for (let c = 0; c < cols; c++)
+      bricks.push({x: brickOffsetX + c * (brickW + brickGap), y: brickOffsetY + r * (brickH + brickGap), alive: true, row: r});
+}
+
+function resetBall() {
+  ball = {x: canvas.width / 2, y: canvas.height - 40, dx: 3, dy: -3, r: 6};
+}
+
+function reset() {
+  paddle = {x: canvas.width / 2 - 40, w: 80, h: 10, y: canvas.height - 24};
+  score = 0; lives = 3; playing = true;
+  scoreEl.textContent = 0; livesEl.textContent = lives;
+  makeBricks();
+  resetBall();
+}
+
+function update() {
+  ball.x += ball.dx;
+  ball.y += ball.dy;
+
+  if (ball.x - ball.r < 0 || ball.x + ball.r > canvas.width) ball.dx = -ball.dx;
+  if (ball.y - ball.r < 0) ball.dy = -ball.dy;
+
+  if (ball.y + ball.r > paddle.y && ball.y + ball.r < paddle.y + paddle.h + 8 &&
+      ball.x > paddle.x && ball.x < paddle.x + paddle.w && ball.dy > 0) {
+    ball.dy = -Math.abs(ball.dy);
+    const hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+    ball.dx = hit * 4;
+  }
+
+  if (ball.y - ball.r > canvas.height) {
+    lives--;
+    livesEl.textContent = lives;
+    if (lives <= 0) return end('Game Over', score);
+    resetBall();
+  }
+
+  for (const b of bricks) {
+    if (!b.alive) continue;
+    if (ball.x > b.x - ball.r && ball.x < b.x + brickW + ball.r &&
+        ball.y > b.y - ball.r && ball.y < b.y + brickH + ball.r) {
+      b.alive = false;
+      ball.dy = -ball.dy;
+      score += (brickRows - b.row) * 10;
+      scoreEl.textContent = score;
+      if (score > best) { best = score; bestEl.textContent = best; localStorage.setItem('breakout-best', best); }
+      break;
+    }
+  }
+
+  if (bricks.every(b => !b.alive)) {
+    const finalScore = score;
+    return end('You win! 🎉', finalScore);
+  }
+
+  draw();
+  if (playing) raf = requestAnimationFrame(update);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const b of bricks) {
+    if (!b.alive) continue;
+    ctx.fillStyle = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#5c7cff'][b.row];
+    ctx.fillRect(b.x, b.y, brickW, brickH);
+  }
+  ctx.fillStyle = '#eef0ff';
+  ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+  ctx.fillStyle = '#8ef0a4';
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+  paddle.x = Math.min(Math.max(x - paddle.w / 2, 0), canvas.width - paddle.w);
+});
+
+document.addEventListener('keydown', e => {
+  if (!playing) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); paddle.x = Math.max(paddle.x - 24, 0); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); paddle.x = Math.min(paddle.x + 24, canvas.width - paddle.w); }
+});
+
+function end(title, finalScore) {
+  playing = false;
+  cancelAnimationFrame(raf);
+  overlayTitle.textContent = title;
+  overlayText.textContent = 'Score: ' + finalScore;
+  overlayBtn.textContent = 'Play again';
+  overlay.classList.remove('hidden');
+  if (window.Leaderboard) window.Leaderboard.offer(finalScore);
+}
+
+overlayBtn.addEventListener('click', () => {
+  overlay.classList.add('hidden');
+  reset();
+  raf = requestAnimationFrame(update);
+});
+
+reset();
+draw();
+</script>
+  <script src="leaderboard.js"></script>
+</body>
+</html>
