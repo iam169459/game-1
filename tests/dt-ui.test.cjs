@@ -109,6 +109,32 @@ try {
 } catch (e) { check('chip lab interactions', false, e.message); }
 
 try {
+  UI.nav('oslab');
+  check('OS compat checkboxes present', window.document.querySelectorAll('[data-os-compat]').length === 8);
+  window.document.getElementById('dt-os-name').value = 'UITestOS';
+  const boxes = [...window.document.querySelectorAll('[data-os-compat]')];
+  boxes.forEach((b, i) => { b.checked = i < 2; });
+  s.money = Math.max(s.money, 200000);
+  UI.startOs();
+  const uiOs = s.osProjects.find(x => x.name === 'UITestOS');
+  check('OS project started with selected compat', uiOs && uiOs.compat.length === 2, uiOs ? uiOs.compat.join(',') : 'missing');
+  s.employees.push({ id: 'pg_ui', name: 'UI Dev', role: 'programmer', skill: 60, exp: 1, salary: 4000, satisfaction: 80 });
+  UI.assignProgrammer('pg_ui', uiOs.id);
+  check('programmer assigned from UI', s.employees.find(e => e.id === 'pg_ui').osProject === uiOs.id);
+  E.setSpeed(1);
+  for (let i = 0; i < 90 && !s.osReleases.length; i++) E.tick();
+  E.setSpeed(0);
+  check('OS released via UI team', s.osReleases.length > 0);
+  UI.nav('oslab');
+  const oslabHtml = window.document.getElementById('dt-view').innerHTML;
+  check('license button shown for released OS', oslabHtml.includes('License to OEMs'));
+  check('compat list shown on released OS', oslabHtml.includes('Compatible:'));
+  s.osReleases[0].quality = 70;
+  UI.licenseOs(s.osReleases[0].id);
+  check('licensing deal created from UI', s.osLicenses.length === 1);
+} catch (e) { check('os lab interactions', false, e.message); }
+
+try {
   UI.nav('market');
   UI.marketTab = 'console';
   UI.render(true);

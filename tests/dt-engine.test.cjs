@@ -182,8 +182,55 @@ check('OS development completes', osDone);
 const os = E.state.osReleases[0];
 check('OS quality computed from focus work', os.quality > 20, 'quality ' + os.quality);
 check('OS available as component', E.availableComponents('os').some(c => c.id === 'os:' + os.id));
+check('P4: default OS supports all device types', Array.isArray(os.compat) && os.compat.length === Object.keys(D.DEVICE_TYPES).length);
 const osUpd = E.pushOsUpdate(os.id);
 check('OS update bumps version & quality', osUpd.ok && os.version === '1.1' && os.quality > 20);
+
+console.log('== P4: OS compatibility, teams & licensing ==');
+const compatR = E.startOsProject('PhoneOS', 24000, 'ui', ['smartphone']);
+check('P4: compat-limited OS project starts', compatR.ok);
+const compatProj = E.state.osProjects.find(p => p.name === 'PhoneOS');
+check('P4: compat list stored', compatProj && compatProj.compat.length === 1 && compatProj.compat[0] === 'smartphone');
+check('P4: narrower compat shortens dev time', compatProj.daysNeeded === Math.round(24000 / 2500), compatProj.daysNeeded + ' days');
+E.startOsProject('PadOS', 24000, 'ui', ['tablet', 'smartphone']);
+let phoneOsDone = false;
+for (let i = 0; i < 400 && !phoneOsDone; i++) { E.tickProjects(); if (E.state.osReleases.some(o => o.name === 'PhoneOS')) phoneOsDone = true; }
+check('P4: compat-limited OS releases', phoneOsDone);
+const phoneOs = E.state.osReleases.find(o => o.name === 'PhoneOS');
+const misStats = E.computeDesign('tablet', { ...parts1, os: 'os:' + phoneOs.id });
+check('P4: incompatible OS flagged', misStats.osMismatch === true);
+const okStats = E.computeDesign('smartphone', { ...parts1, os: 'os:' + phoneOs.id });
+check('P4: compatible OS unpenalized', okStats.osMismatch === false);
+// programmer assignment
+E.state.money = Math.max(E.state.money, 200000);
+E.startOsProject('TeamOS', 24000, 'ui', ['tablet']);
+const proj2 = E.state.osProjects.find(p => p.name === 'TeamOS');
+E.assignProgrammer('pg1', proj2.id);
+const powerAssigned = E.osProjectPower(proj2);
+E.assignProgrammer('pg1', null);
+const powerPool = E.osProjectPower(proj2);
+check('P4: assigned programmer gives focus bonus', powerAssigned > powerPool, `${powerAssigned.toFixed(1)} > ${powerPool.toFixed(1)}`);
+E.startOsProject('PadOS2', 24000, 'ui', ['tablet']);
+const powerSplit = E.osProjectPower(proj2);
+check('P4: unassigned programmers split across projects', powerSplit < powerPool, `${powerSplit.toFixed(1)} < ${powerPool.toFixed(1)}`);
+E.state.osProjects = E.state.osProjects.filter(p => p.name !== 'PadOS2');
+// licensing
+check('P4: licensing requires quality 55+', !E.licenseOs(phoneOs.id).ok, E.licenseOs(phoneOs.id).error);
+os.quality = 70;
+const techBefore = E.state.competitors[0].techLevel;
+const lic = E.licenseOs(os.id);
+check('P4: licensing deal created', lic.ok && lic.monthly > 0, '$' + (lic.monthly || 0) + '/mo');
+check('P4: competitors learn from licensed OS', E.state.competitors[0].techLevel > techBefore);
+check('P4: double licensing rejected', !E.licenseOs(os.id).ok);
+let licClosed = false;
+for (let i = 0; i < 40 && !licClosed; i++) { const h0 = E.state.finance.history.length; E.tick(); if (E.state.finance.history.length > h0) licClosed = true; }
+const licRow = E.state.finance.history[E.state.finance.history.length - 1];
+check('P4: licensing income credited at month close', licClosed && licRow.licensing === lic.monthly, 'licensing ' + fmt(licRow.licensing || 0));
+check('P4: P&L consistent with licensing', licRow.profit === licRow.revenue + licRow.licensing - licRow.cogs - licRow.marketing - licRow.rnd - licRow.salaries - licRow.upkeep - licRow.interest - licRow.tax);
+E.state.osLicenses[0].monthsLeft = 1;
+let expClosed = false;
+for (let i = 0; i < 40 && !expClosed; i++) { const h0 = E.state.finance.history.length; E.tick(); if (E.state.finance.history.length > h0) expClosed = true; }
+check('P4: licensing deal expires after term', E.state.osLicenses.length === 0);
 
 console.log('== Phase 8: competitors ==');
 for (let i = 0; i < 400; i++) E.tickCompetitors();
@@ -218,7 +265,7 @@ let closed = false;
 for (let i = 0; i < 40 && !closed; i++) { const h0 = E.state.finance.history.length; E.tick(); if (E.state.finance.history.length > h0) closed = true; }
 check('monthly financial report generated', closed);
 const lastH = E.state.finance.history[E.state.finance.history.length - 1];
-check('P&L internally consistent', lastH.profit === lastH.revenue - lastH.cogs - lastH.marketing - lastH.rnd - lastH.salaries - lastH.upkeep - lastH.interest - lastH.tax, JSON.stringify(lastH));
+check('P&L internally consistent', lastH.profit === lastH.revenue + (lastH.licensing || 0) - lastH.cogs - lastH.marketing - lastH.rnd - lastH.salaries - lastH.upkeep - lastH.interest - lastH.tax, JSON.stringify(lastH));
 check('salaries charged monthly', lastH.salaries > 0, fmt(lastH.salaries));
 check('loan interest charged', lastH.interest > 0);
 const val = E.valuation();
@@ -456,6 +503,21 @@ E.loadFrom(2);
 const migChip = E.state.chips.find(c => c.name === 'OldChip');
 check('v3→v4: chip gains family/gpu/heat/complexity defaults', migChip.family === 'OldChip' && migChip.gpu != null && migChip.heat != null && migChip.complexity === 5, `gpu ${migChip.gpu}, heat ${migChip.heat}`);
 check('v3→v4: version bumped to current', E.state.meta.version === D.SAVE_VERSION, 'v' + E.state.meta.version);
+
+// P4 — migration v4 → v5: OS compat + licenses defaults
+E.newGame('Mig5', 0, 'standard');
+E.setSpeed(0);
+E.state.osReleases.push({ id: 'os_old', name: 'OldOS', version: '1.0', quality: 60, appeal: 50, licenseCost: 8, bugs: 5, releasedDay: 1 });
+E.saveTo(2);
+const raw5 = JSON.parse(global.localStorage.getItem('dtc-slot-2'));
+raw5.meta.version = 4;
+delete raw5.osLicenses;
+global.localStorage.setItem('dtc-slot-2', JSON.stringify(raw5));
+E.loadFrom(2);
+const migOs = E.state.osReleases.find(o => o.name === 'OldOS');
+check('v4→v5: OS gains full device compat', Array.isArray(migOs.compat) && migOs.compat.length === Object.keys(D.DEVICE_TYPES).length);
+check('v4→v5: osLicenses initialized', Array.isArray(E.state.osLicenses));
+check('v4→v5: version bumped to current', E.state.meta.version === D.SAVE_VERSION, 'v' + E.state.meta.version);
 
 function fmt(n) { return Math.round(n).toLocaleString(); }
 

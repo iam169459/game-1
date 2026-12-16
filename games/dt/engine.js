@@ -38,6 +38,7 @@
       chips: [],
       osProjects: [],
       osReleases: [],
+      osLicenses: [],
       chipProjects: [],
       factories: [],
       inventory: {},
@@ -131,6 +132,7 @@
     const s = engine.state;
     const t = DATA.DEVICE_TYPES[type];
     let perf = 0, quality = 0, appeal = 0, wsum = 0;
+    let throttle = 0, osMismatch = false;
     for (const part of t.parts) {
       const comp = engine.componentById(parts[part]);
       if (!comp) return null;
@@ -153,11 +155,17 @@
     quality += (s.mods.osQuality || 0) * 0.25;
     if (parts.os && parts.os.startsWith('os:')) {
       const os = s.osReleases.find(o => o.id === parts.os.slice(3));
-      if (os) quality += (os.quality - 50) * 0.1;
+      if (os) {
+        quality += (os.quality - 50) * 0.1;
+        if (Array.isArray(os.compat) && !os.compat.includes(type)) {
+          quality -= 10;
+          appeal -= 8;
+          osMismatch = true;
+        }
+      }
     }
     const coolComp = parts.cooling ? engine.componentById(parts.cooling) : null;
     const coolEff = coolComp ? coolComp.perf / 100 : 0;
-    let throttle = 0;
     const chip = parts.processor && parts.processor.startsWith('chip:') ? s.chips.find(c => c.id === parts.processor.slice(5)) : null;
     if (chip) {
       const effCool = Math.max(t.coolBase != null ? t.coolBase : 0.2, coolEff);
@@ -189,6 +197,7 @@
       power,
       batteryLife,
       throttle,
+      osMismatch,
       appearance: appearanceId,
       colorBonus: Math.round(colorBonus * 10) / 10
     };
@@ -663,27 +672,62 @@
     engine.notify('💾', `Chip completed: ${chip.name} — perf ${perf}, eff ${eff}, gpu ${gpu}`, 'success');
   };
 
-  engine.startOsProject = function (name, budget, focus) {
+  engine.startOsProject = function (name, budget, focus, compat) {
     const s = engine.state;
     if (s.money < budget) return { ok: false, error: 'Not enough money' };
+    const allTypes = Object.keys(DATA.DEVICE_TYPES);
+    let compatList = Array.isArray(compat) && compat.length ? compat.filter(t => DATA.DEVICE_TYPES[t]) : allTypes.slice();
+    if (compatList.length > allTypes.length) compatList = allTypes.slice();
     s.money -= budget;
     s.finance.monthRnD += budget;
-    s.osProjects.push({ id: uid('osdev'), name, version: '1.0', budget, scope: clamp(Math.round(budget / 15000), 1, 8), focus, ui: 0, perf: 0, security: 0, features: 0, bugs: Math.round(budget / 4000), progress: 0, daysNeeded: Math.round(budget / 2500) });
-    engine.notify('🧑‍💻', `OS project started: ${name}`, 'info');
+    s.osProjects.push({ id: uid('osdev'), name, version: '1.0', budget, scope: clamp(Math.round(budget / 15000), 1, 8), focus, compat: compatList, ui: 0, perf: 0, security: 0, features: 0, bugs: Math.round(budget / 4000), progress: 0, daysNeeded: Math.round(budget / 2500) + (compatList.length - 1) * 4 });
+    engine.notify('🧑‍💻', `OS project started: ${name} (${compatList.length}/${allTypes.length} device types)`, 'info');
     return { ok: true };
+  };
+
+  engine.assignProgrammer = function (empId, projectId) {
+    const s = engine.state;
+    const emp = s.employees.find(e => e.id === empId && e.role === 'programmer');
+    if (!emp) return { ok: false, error: 'Programmer not found' };
+    if (projectId && !s.osProjects.some(p => p.id === projectId)) return { ok: false, error: 'OS project not found' };
+    emp.osProject = projectId || null;
+    return { ok: true };
+  };
+
+  engine.osProjectPower = function (proj) {
+    const s = engine.state;
+    const programmers = s.employees.filter(e => e.role === 'programmer');
+    const skill = (e) => e.skill * (0.5 + e.satisfaction / 200);
+    const assigned = programmers.filter(e => e.osProject === proj.id).reduce((a, e) => a + skill(e), 0) * 1.2;
+    const projects = Math.max(1, s.osProjects.length);
+    const pool = programmers.filter(e => !e.osProject || !s.osProjects.some(p => p.id === e.osProject)).reduce((a, e) => a + skill(e), 0) / projects;
+    return assigned + pool;
   };
 
   engine.releaseOs = function (proj) {
     const s = engine.state;
     const quality = clamp(Math.round(proj.perf * 0.3 + proj.ui * 0.25 + proj.features * 0.15 + (100 - proj.bugs) * 0.3 + (s.mods.osQuality || 0)), 5, 99);
-    const os = { id: uid('osr'), name: proj.name, version: proj.version, quality, appeal: clamp(Math.round(quality * 0.6 + proj.ui * 0.4), 5, 99), licenseCost: Math.round(6 + proj.budget / 12000), bugs: proj.bugs, releasedDay: s.time.day };
+    const os = { id: uid('osr'), name: proj.name, version: proj.version, quality, appeal: clamp(Math.round(quality * 0.6 + proj.ui * 0.4), 5, 99), licenseCost: Math.round(6 + proj.budget / 12000), bugs: proj.bugs, compat: (proj.compat || Object.keys(DATA.DEVICE_TYPES)).slice(), releasedDay: s.time.day };
     s.osReleases.push(os);
     s.osProjects = s.osProjects.filter(p => p.id !== proj.id);
-    engine.notify('💽', `${os.name} ${os.version} released — quality ${quality}`, 'success');
+    engine.notify('💽', `${os.name} ${os.version} released — quality ${quality}, ${os.compat.length} device types`, 'success');
     return os;
   };
 
-  engine.pushOsUpdate = function (osId) {
+  engine.licenseOs = function (osId) {
+    const s = engine.state;
+    const os = s.osReleases.find(o => o.id === osId);
+    if (!os) return { ok: false, error: 'OS not found' };
+    if (s.osLicenses.some(l => l.osId === osId)) return { ok: false, error: 'Already licensed' };
+    if (os.quality < 55) return { ok: false, error: 'Quality 55+ required for licensing deals' };
+    const monthly = Math.round(os.quality * 90 * (0.6 + os.compat.length * 0.12));
+    s.osLicenses.push({ osId, osName: `${os.name} ${os.version}`, monthly, monthsLeft: 12 });
+    s.competitors.forEach(c => { c.techLevel += 0.03; });
+    engine.notify('📝', `${os.name} licensed to OEMs: $${monthly.toLocaleString()}/month for 12 months (competitors study your OS)`, 'success');
+    return { ok: true, monthly };
+  };
+
+  engine.pushOsUpdate = function (osId, addType) {
     const s = engine.state;
     const os = s.osReleases.find(o => o.id === osId);
     if (!os) return { ok: false, error: 'OS not found' };
@@ -697,7 +741,12 @@
     os.bugs = Math.max(0, Math.round(os.bugs * 0.55));
     os.quality = clamp(os.quality + 4, 5, 99);
     os.appeal = clamp(os.appeal + 3, 5, 99);
-    engine.notify('💽', `${os.name} updated to ${os.version} — quality ${os.quality}`, 'success');
+    let compatAdded = null;
+    if (addType && DATA.DEVICE_TYPES[addType] && os.compat && !os.compat.includes(addType)) {
+      os.compat.push(addType);
+      compatAdded = DATA.DEVICE_TYPES[addType].name;
+    }
+    engine.notify('💽', `${os.name} updated to ${os.version} — quality ${os.quality}${compatAdded ? `, now supports ${compatAdded}` : ''}`, 'success');
     return { ok: true };
   };
 
@@ -726,7 +775,8 @@
         engine.completeDesign(proj);
       }
     }
-    const osPower = s.employees.filter(e => e.role === 'programmer').reduce((a, e) => a + e.skill * (0.5 + e.satisfaction / 200), 0);    for (const proj of [...s.osProjects]) {
+    for (const proj of [...s.osProjects]) {
+      const osPower = engine.osProjectPower(proj);
       proj.progress += osPower * 0.5;
       proj.ui += osPower * 0.02 * (proj.focus === 'ui' ? 1.6 : 1);
       proj.perf += osPower * 0.018 * (proj.focus === 'perf' ? 1.6 : 1);
@@ -998,7 +1048,9 @@
       if (l.remaining < 1) l.remaining = 0;
     }
     f.loans = f.loans.filter(l => l.remaining > 0);
-    const gross = f.monthRevenue - f.monthCOGS - f.monthMarketing - f.monthRnD - salaries - upkeep - interest;
+    const licensing = s.osLicenses.reduce((a, L) => a + L.monthly, 0);
+    s.money += licensing;
+    const gross = f.monthRevenue + licensing - f.monthCOGS - f.monthMarketing - f.monthRnD - salaries - upkeep - interest;
     let tax = 0;
     f.quarterProfit += gross;
     if (s.time.month % 3 === 0 && f.quarterProfit > 0) {
@@ -1010,6 +1062,7 @@
     f.history.push({
       label: `${s.time.year}-${String(s.time.month).padStart(2, '0')}`,
       revenue: Math.round(f.monthRevenue), cogs: Math.round(f.monthCOGS),
+      licensing: Math.round(licensing),
       marketing: Math.round(f.monthMarketing), rnd: Math.round(f.monthRnD),
       salaries: Math.round(salaries), upkeep: Math.round(upkeep),
       interest: Math.round(interest), tax, profit: Math.round(gross - tax)
@@ -1018,6 +1071,11 @@
     if (gross - tax < 0 && s.money < salaries * 2) engine.notify('💸', 'Cash reserves are running low!', 'warn');
     if (s.money < 0 && !f.loans.length) engine.notify('🏦', 'Negative balance — consider a loan', 'warn');
     f.monthRevenue = 0; f.monthCOGS = 0; f.monthMarketing = 0; f.monthRnD = 0;
+    for (const L of s.osLicenses) L.monthsLeft--;
+    s.osLicenses = s.osLicenses.filter(L => {
+      if (L.monthsLeft <= 0) { engine.notify('📝', `${L.osName} licensing deal ended`, 'info'); return false; }
+      return true;
+    });
     engine.rollCandidates();
     s.valuationHistory.push({ label: engine.dateLabel(), value: engine.valuation() });
     if (s.valuationHistory.length > 36) s.valuationHistory.shift();
@@ -1141,6 +1199,12 @@
           proj.family = proj.family || proj.name;
           proj.gpuTierId = proj.gpuTierId || 'none';
         }
+      },
+      4: (d) => {
+        const allTypes = Object.keys(DATA.DEVICE_TYPES);
+        for (const os of (d.osReleases || [])) os.compat = Array.isArray(os.compat) && os.compat.length ? os.compat : allTypes.slice();
+        for (const proj of (d.osProjects || [])) proj.compat = Array.isArray(proj.compat) && proj.compat.length ? proj.compat : allTypes.slice();
+        d.osLicenses = Array.isArray(d.osLicenses) ? d.osLicenses : [];
       }
     };
     while (v < DATA.SAVE_VERSION) {

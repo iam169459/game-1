@@ -395,7 +395,15 @@
       const opts = comps.map(c => `<option value="${c.id}" ${UI.designState.parts[part] === c.id ? 'selected' : ''}>${esc(c.name)} — ${fmtM(c.cost)} · P${c.perf} Q${c.quality} A${c.appeal}</option>`).join('');
       return `<label class="dt-label">${D.PART_NAMES[part]}</label><select class="dt-input" data-part="${part}" onchange="DT_UI.designPart('${part}', this.value)">${opts}</select>`;
     }).join('');
-    const osOpts = E.availableComponents('os').map(c => `<option value="${c.id}" ${UI.designState.parts.os === c.id ? 'selected' : ''}>${esc(c.name)} — ${fmtM(c.cost)} · Q${c.quality} A${c.appeal}</option>`).join('');
+    const osOpts = E.availableComponents('os').map(c => {
+      let hint = '';
+      if (c.id.startsWith('os:')) {
+        const rel = s.osReleases.find(o => o.id === c.id.slice(3));
+        if (rel && Array.isArray(rel.compat) && !rel.compat.includes(UI.designState.type)) hint = ' ⚠️ incompatible';
+        else if (rel) hint = ` (${rel.compat.length} types)`;
+      }
+      return `<option value="${c.id}" ${UI.designState.parts.os === c.id ? 'selected' : ''}>${esc(c.name)}${hint} — ${fmtM(c.cost)} · Q${c.quality} A${c.appeal}</option>`;
+    }).join('');
     const segOpts = Object.entries(D.SEGMENTS).map(([k, sg]) => `<option value="${k}" ${UI.designState.segment === k ? 'selected' : ''}>${sg.name} — demand ×${sg.demandMult}, price tolerance ×${sg.fairMult}</option>`).join('');
     const apOpts = D.APPEARANCES.map(a => `<option value="${a.id}" ${UI.designState.appearance === a.id ? 'selected' : ''}>${a.name} — appeal +${a.appeal}, cost +${fmtM(a.cost)}</option>`).join('');
     const colorBoxes = D.COLORS.map(c => `<label class="dt-check"><input type="checkbox" ${UI.designState.colors.includes(c) ? 'checked' : ''} onchange="DT_UI.designColor('${c}', this.checked)"> ${c}</label>`).join('');
@@ -513,6 +521,7 @@
         <span>⏳ Dev time <strong>≈ ${days} days</strong></span>
       </div>
       ${stats.throttle > 0 ? `<p class="dt-muted dt-small" style="color:#ff8787">🌡️ Thermal throttling: −${stats.throttle} perf / −${Math.round(stats.throttle * 0.4)} quality — this chip runs too hot for this device's cooling. Improve the cooling component or pick a cooler chip.</p>` : ''}
+      ${stats.osMismatch ? '<p class="dt-muted dt-small" style="color:#ff8787">💽 OS mismatch: this OS does not support this device type — quality −10, appeal −8. Pick a compatible OS or extend its compatibility with an update.</p>' : ''}
       ${bar(value, value > 70 ? '#69db7c' : value > 45 ? '#ffd43b' : '#ff6b6b')}`;
   };
 
@@ -591,12 +600,33 @@
   // ---------- OS lab (Phase 4) ----------
   UI.views.oslab = function () {
     const s = E.state;
+    const allTypes = Object.keys(D.DEVICE_TYPES);
+    const compatBoxes = allTypes.map(t => `<label class="dt-check"><input type="checkbox" checked data-os-compat="${t}"> ${D.DEVICE_TYPES[t].icon} ${D.DEVICE_TYPES[t].name}</label>`).join('');
+    const assignedCount = (pid) => s.employees.filter(e => e.role === 'programmer' && e.osProject === pid).length;
     const active = s.osProjects.map(p => `<div class="dt-card"><strong>💽 ${esc(p.name)} <span class="dt-muted">v${esc(p.version)}</span></strong>
       <div class="dt-specs"><span>🪟 UI ${Math.round(p.ui)}</span><span>⚡ Perf ${Math.round(p.perf)}</span><span>🔐 Sec ${Math.round(p.security)}</span><span>✨ Feat ${Math.round(p.features)}</span><span>🐛 Bugs ${Math.round(p.bugs)}</span></div>
+      <div class="dt-muted dt-small">Supports ${p.compat.length}/${allTypes.length} device types · ${assignedCount(p.id)} assigned programmer(s)</div>
       ${bar(p.progress / p.daysNeeded * 100, '#c77dff')}</div>`).join('');
-    const released = s.osReleases.map(o => `<div class="dt-card"><strong>💽 ${esc(o.name)} <span class="dt-muted">v${esc(o.version)}</span></strong>
+    const released = s.osReleases.map(o => {
+      const licensed = s.osLicenses.some(l => l.osId === o.id);
+      const missing = allTypes.filter(t => !o.compat.includes(t));
+      return `<div class="dt-card"><strong>💽 ${esc(o.name)} <span class="dt-muted">v${esc(o.version)}</span></strong>
       <div class="dt-specs"><span>🛡️ Quality ${o.quality}</span><span>✨ Appeal ${o.appeal}</span><span>🐛 Bugs ${Math.round(o.bugs)}</span><span>🧾 License ${fmtM(o.licenseCost)}/unit</span></div>
-      <button class="dt-btn" onclick="DT_UI.pushUpdate('${o.id}')">Push update ($18K)</button></div>`).join('');
+      <div class="dt-muted dt-small">Compatible: ${o.compat.map(t => D.DEVICE_TYPES[t].icon).join(' ')}${missing.length ? ` · <span style="color:#ff8787">missing: ${missing.map(t => D.DEVICE_TYPES[t].name).join(', ')}</span>` : ' · all types'}</div>
+      <div class="dt-actions">
+        <button class="dt-btn" onclick="DT_UI.updateModal('${o.id}')">Push update ($18K)</button>
+        ${licensed ? '<span class="dt-muted dt-small">📝 Licensed</span>' : `<button class="dt-btn" onclick="DT_UI.licenseOs('${o.id}')">📝 License to OEMs</button>`}
+      </div></div>`;
+    }).join('');
+    const programmers = s.employees.filter(e => e.role === 'programmer');
+    const projOpts = s.osProjects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    const team = programmers.map(e => `<div class="dt-row" style="gap:0.5rem"><span style="flex:1">🧑‍💻 ${esc(e.name)} <span class="dt-muted dt-small">skill ${e.skill}</span></span>
+      <select class="dt-input" style="max-width:180px;margin:0" onchange="DT_UI.assignProgrammer('${e.id}', this.value)">
+        <option value="" ${!e.osProject ? 'selected' : ''}>Unassigned (shared)</option>
+        ${s.osProjects.map(p => `<option value="${p.id}" ${e.osProject === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+      </select></div>`).join('');
+    const progCandidate = s.candidates.find(c => c.role === 'programmer');
+    const licenses = s.osLicenses.map(l => `<div class="dt-card dt-row"><div><strong>📝 ${esc(l.osName)}</strong><div class="dt-muted dt-small">${fmtM(l.monthly)}/month · ${l.monthsLeft} months left</div></div></div>`).join('');
     return `
       <div class="dt-cols">
         <div>${sectionTitle('New OS project')}
@@ -606,11 +636,18 @@
             <input id="dt-os-budget" type="range" min="20000" max="240000" step="10000" value="60000" class="dt-range" oninput="$('dt-os-budget-v').textContent=DT_UI.fmtM(this.value)">
             <label class="dt-label">Focus</label>
             <select id="dt-os-focus" class="dt-input"><option value="ui">UI & usability</option><option value="perf">Performance</option><option value="security">Security & stability</option></select>
-            <p class="dt-muted dt-small">Bigger budget = more features but more initial bugs. Programmers drive progress daily.</p>
+            <label class="dt-label">Device compatibility (each type adds dev time)</label>
+            <div class="dt-check-grid">${compatBoxes}</div>
+            <p class="dt-muted dt-small">Bigger budget = more features but more initial bugs. Programmers drive progress daily — assign them to a project below for a focus bonus. An OS used on an unsupported device type loses quality &amp; appeal.</p>
             <button class="dt-btn dt-btn-primary dt-full" onclick="DT_UI.startOs()">🧑‍💻 Start project</button>
+          </div>
+          ${sectionTitle('OS team (' + programmers.length + ')')}
+          <div class="dt-card">${team || '<p class="dt-muted">No programmers yet.</p>'}
+            ${progCandidate ? `<button class="dt-btn dt-full" onclick="DT_UI.hireProgrammer()">➕ Hire ${esc(progCandidate.name)} (skill ${progCandidate.skill}, ${fmtM(progCandidate.salary)}/mo)</button>` : '<p class="dt-muted dt-small">No programmer candidates this month.</p>'}
           </div>
         </div>
         <div>${sectionTitle('In development')}${active || '<p class="dt-muted">No OS projects running.</p>'}
+          ${licenses ? sectionTitle('Licensing deals') + licenses : ''}
           ${sectionTitle('Released OS' + (s.osReleases.length ? ' (' + s.osReleases.length + ')' : ''))}${released || '<p class="dt-muted">No OS released yet.</p>'}</div>
       </div>`;
   };
@@ -618,15 +655,52 @@
   UI.startOs = function () {
     const name = ($('dt-os-name').value || '').trim();
     if (!name) { UI.toast('⚠️', 'Give the OS a name', 'warn'); return; }
-    const r = E.startOsProject(name, Number($('dt-os-budget').value), $('dt-os-focus').value);
+    const compat = [...window.document.querySelectorAll('[data-os-compat]')].filter(c => c.checked).map(c => c.getAttribute('data-os-compat'));
+    const r = E.startOsProject(name, Number($('dt-os-budget').value), $('dt-os-focus').value, compat);
     if (!r.ok) { UI.toast('⚠️', r.error, 'warn'); return; }
     UI.render(true);
   };
 
-  UI.pushUpdate = function (osId) {
-    const r = E.pushOsUpdate(osId);
+  UI.assignProgrammer = function (empId, projectId) {
+    const r = E.assignProgrammer(empId, projectId || null);
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    else UI.toast('🧑‍💻', 'Programmer reassigned', 'info');
+    UI.render(true);
+  };
+
+  UI.hireProgrammer = function () {
+    const s = E.state;
+    const c = s.candidates.find(x => x.role === 'programmer');
+    if (!c) return;
+    const r = E.hire(c.id, null);
+    if (!r.ok) { UI.toast('⚠️', r.error || 'Could not hire', 'warn'); return; }
+    UI.toast('🧑‍💻', `${c.name} joined the OS team`, 'success');
+    UI.render(true);
+  };
+
+  UI.licenseOs = function (osId) {
+    const r = E.licenseOs(osId);
     if (!r.ok) UI.toast('⚠️', r.error, 'warn');
     UI.render(true);
+  };
+
+  UI.updateModal = function (osId) {
+    const s = E.state;
+    const os = s.osReleases.find(o => o.id === osId);
+    if (!os) return;
+    const missing = Object.keys(D.DEVICE_TYPES).filter(t => !os.compat.includes(t));
+    const extendSel = missing.length ? `<label class="dt-label">Extend compatibility to</label><select id="dt-os-ext" class="dt-input"><option value="">None</option>${missing.map(t => `<option value="${t}">${D.DEVICE_TYPES[t].name}</option>`).join('')}</select>` : '';
+    UI.modal('Update ' + os.name, `
+      <p class="dt-muted dt-small">An update cuts bugs, raises quality and can extend device compatibility.</p>${extendSel}`,
+      [{ label: 'Cancel' }, {
+        label: 'Push update ($18K)', primary: true, onClick: (wrap) => {
+          const ext = wrap.querySelector('#dt-os-ext');
+          UI.closeModal();
+          const r = E.pushOsUpdate(osId, ext ? ext.value : null);
+          if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+          UI.render(true);
+        }
+      }]);
   };
 
   // ---------- research (Phase 7) ----------
@@ -856,13 +930,15 @@
     const f = s.finance;
     const last = f.history[f.history.length - 1];
     const loans = f.loans.map(l => `<div class="dt-card dt-row"><div><strong>🏦 Loan</strong><div class="dt-muted dt-small">Principal ${fmtM(l.principal)} @ ${(l.rate * 100).toFixed(0)}% APR</div></div><div style="flex:1">${bar((1 - l.remaining / l.principal) * 100, '#69db7c')}</div><button class="dt-btn" onclick="DT_UI.repay('${l.id}')">Repay ${fmtM(l.remaining)}</button></div>`).join('');
-    const hist = [...f.history].reverse().slice(0, 12).map(h => `<tr><td>${esc(h.label)}</td><td>${fmtM(h.revenue)}</td><td>${fmtM(h.cogs)}</td><td>${fmtM(h.salaries + h.upkeep)}</td><td>${fmtM(h.marketing + h.rnd)}</td><td>${fmtM(h.interest)}</td><td>${fmtM(h.tax)}</td><td class="${h.profit >= 0 ? 'dt-ok' : 'dt-bad'}">${fmtM(h.profit)}</td></tr>`).join('');
+    const hist = [...f.history].reverse().slice(0, 12).map(h => `<tr><td>${esc(h.label)}</td><td>${fmtM(h.revenue + (h.licensing || 0))}${h.licensing ? `<div class="dt-muted dt-small">incl. licensing ${fmtM(h.licensing)}</div>` : ''}</td><td>${fmtM(h.cogs)}</td><td>${fmtM(h.salaries + h.upkeep)}</td><td>${fmtM(h.marketing + h.rnd)}</td><td>${fmtM(h.interest)}</td><td>${fmtM(h.tax)}</td><td class="${h.profit >= 0 ? 'dt-ok' : 'dt-bad'}">${fmtM(h.profit)}</td></tr>`).join('');
     const debt = f.loans.reduce((a, l) => a + l.remaining, 0);
+    const licMonthly = s.osLicenses.reduce((a, l) => a + l.monthly, 0);
     return `
       <div class="dt-cards">
         ${statCard('Cash', fmtM(s.money))}
         ${statCard('Revenue (MTD)', fmtM(f.monthRevenue || (last && last.revenue) || 0))}
         ${statCard('Profit (last month)', last ? fmtM(last.profit) : '—', last ? 'rev ' + fmtM(last.revenue) : '')}
+        ${statCard('OS licensing', s.osLicenses.length ? fmtM(licMonthly) + '/mo' : '—', s.osLicenses.length ? s.osLicenses.length + ' deal(s)' : 'No active deals')}
         ${statCard('Debt', fmtM(debt), debt ? Math.round(debt / D.LOAN.maxDebt * 100) + '% of credit limit' : 'No loans')}
       </div>
       ${sectionTitle('Revenue vs profit')}
