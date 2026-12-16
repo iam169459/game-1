@@ -283,8 +283,7 @@ ENGINE.day = function () {
   /* monthly / quarterly */
   if (S.date.d === 1) {
     ENGINE.monthly();
-    if (S.date.m % 3 === 1 + 2) {} // handled below via month check
-    if ([3,6,9,12].indexOf(S.date.m) === 0 || [3,6,9,12].indexOf(S.date.m) > 0) { if ([3,6,9,12].indexOf(S.date.m) >= 0) ENGINE.quarterly(); }
+    if ([3,6,9,12].indexOf(S.date.m) >= 0) ENGINE.quarterly();
   }
 
   /* advance calendar (valid dates only) */
@@ -294,6 +293,7 @@ ENGINE.day = function () {
     S.date.d = 1; S.date.m++;
     if (S.date.m > 12) { S.date.m = 1; S.date.y++; }
   }
+  S._revToday = revenueToday;
   return revenueToday;
 };
 
@@ -323,9 +323,8 @@ ENGINE.monthly = function () {
   var swCost = S.employees.sw * 2000 + S.os.length * 5000;
   if (swCost) ENGINE.ledger('Software', -swCost, 'OS maintenance');
   /* monthly report */
-  var monthEntries = S.ledger.filter(function (l) { return l.d === ENGINE.dateStr(); });
-  var rev = monthEntries.reduce(function (a, l) { return a + (l.amt > 0 ? l.amt : 0); }, 0);
-  var cost = monthEntries.reduce(function (a, l) { return a + (l.amt < 0 ? -l.amt : 0); }, 0);
+  var rev = Math.round(S._revToday || 0);
+  var cost = Math.round((S._costToday || 0) + sal + upkeep + swCost);
   S.reports.unshift({ ym: S.date.y + '-' + (S.date.m < 10 ? '0' : '') + S.date.m, revenue: rev, costs: cost, profit: rev - cost });
   if (S.reports.length > 120) S.reports.length = 120;
   /* valuation */
