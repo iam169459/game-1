@@ -238,6 +238,108 @@ check('competitors kept evolving', S.competitors[0].techLevel > 1.5, S.competito
 check('monthly history accumulated', S.finance.history.length >= 20, S.finance.history.length + ' months');
 check('notifications generated', S.notifications.length > 5);
 
+console.log('== P1: engine correctness & clock ==');
+// B4 — real calendar
+E.newGame('Cal', 0, 'standard');
+E.setSpeed(1);
+E.state.time.day = 27; E.state.time.month = 2;
+E.tick(); E.tick(); E.tick();
+check('no Feb 30 — Feb 27 rolls into Mar 2', E.state.time.month === 3 && E.state.time.day === 2, E.dateLabel());
+const labels = new Set();
+for (let i = 0; i < 365; i++) { E.tick(); labels.add(E.dateLabel().split(',')[0]); }
+const invalid = [...labels].filter(l => /^(Feb 29|Feb 30|Feb 31|Apr 31|Jun 31|Sep 31|Nov 31)$/.test(l));
+check('full year of dates contains no invalid dates', invalid.length === 0, invalid.join(', ') || 'all valid');
+check('year advanced after 365+ days', E.state.time.year === 2027, E.dateLabel());
+// weekly processing
+E.newGame('Week', 0, 'standard');
+E.setSpeed(1);
+let weeks = 0;
+E.on('week', () => weeks++);
+for (let i = 0; i < 21; i++) E.tick();
+check('weekly hook fires every 7 days', weeks === 3, weeks + ' weeks in 21 days');
+check('weekday cycles 0-6', E.state.time.weekday === 3, 'weekday ' + E.state.time.weekday);
+
+// B1/B2 — deterministic market comparison harness
+function marketRun(days, opts) {
+  E.newGame('Mkt', 0, 'standard');
+  const S = E.state;
+  const bp = { processor: 'p_a1', ram: 'r_1', storage: 's_1', display: 'd_1', battery: 'b_1', camera: 'c_1', materials: 'm_1', connectivity: 'w_1', os: 'os:stock' };
+  const st = E.computeDesign('smartphone', bp);
+  S.designs.push({ id: 'dsn_mkt', type: 'smartphone', name: 'Mkt One', parts: bp, ...st });
+  E.launchProduct('dsn_mkt', 600, null);
+  S.competitors.forEach((c, i) => {
+    c.nextReleaseIn = 9999;
+    c.products = i < 2 ? [{ id: 'cp' + i, type: 'smartphone', name: 'Rival' + i, value: 90, price: 480, momentum: 1.0, active: true, releasedDay: 1 }] : [];
+  });
+  if (opts.campaign) E.startCampaign('global', 'all', null);
+  if (opts.event) S.marketEvent = { id: 'viral', name: 'Viral Review', mult: 1.0, playerBoost: 25, daysLeft: days + 5 };
+  E.setSpeed(1);
+  let sold = 0;
+  for (let i = 0; i < days; i++) {
+    S.products.forEach(p => { p.units += 100000; });
+    E.tick();
+    if (!opts.event && S.marketEvent) S.marketEvent = null;
+    sold = S.products[0].sold;
+  }
+  return sold;
+}
+const base = marketRun(30, {});
+const boosted = marketRun(30, { campaign: true });
+check('B1: campaign increases sales', boosted > base * 1.03, `base ${fmt(base)} → campaign ${fmt(boosted)} (+${Math.round((boosted / base - 1) * 100)}%)`);
+const viral = marketRun(30, { event: true });
+check('B2: viral review event increases sales', viral > base * 1.1, `base ${fmt(base)} → viral ${fmt(viral)} (+${Math.round((viral / base - 1) * 100)}%)`);
+
+// B5 — transactional component purchasing
+E.newGame('Tx', 0, 'standard');
+const txParts = { processor: 'p_a4', ram: 'r_3', storage: 's_3', display: 'd_3', battery: 'b_3', camera: 'c_3', materials: 'm_3', connectivity: 'w_3', os: 'os:stock' };
+const txDesign = { type: 'smartphone', parts: txParts, perf: 50, quality: 50, appeal: 50 };
+const fullBill = (() => {
+  let bill = 0;
+  for (const part of D.DEVICE_TYPES.smartphone.parts) {
+    const comp = E.componentById(txParts[part]);
+    bill += comp.cost * 100;
+  }
+  return bill;
+})();
+E.state.money = Math.floor(fullBill * 0.5);
+const p1MoneyBefore = E.state.money;
+const p1InvBefore = JSON.stringify(E.state.inventory);
+const txResult = E.consumeComponents(txDesign, 100);
+check('B5: insufficient funds → whole transaction refused', txResult === false);
+check('B5: no partial purchases (money unchanged)', E.state.money === p1MoneyBefore, '$' + E.state.money + ' vs $' + p1MoneyBefore);
+check('B5: inventory untouched', JSON.stringify(E.state.inventory) === p1InvBefore);
+E.state.money = fullBill * 2;
+check('B5: sufficient funds → transaction succeeds', E.consumeComponents(txDesign, 100) === true);
+check('B5: components consumed from inventory', Object.values(E.state.inventory).every(v => v >= 0));
+
+// B6 — per-segment share
+E.newGame('Share', 0, 'standard');
+const shS = E.state;
+const shParts = { processor: 'p_a2', ram: 'r_2', storage: 's_2', display: 'd_2', battery: 'b_2', camera: 'c_2', materials: 'm_2', connectivity: 'w_2', os: 'os:stock' };
+const shSt = E.computeDesign('smartphone', shParts);
+shS.designs.push({ id: 'dsn_sh', type: 'smartphone', name: 'Sh One', parts: shParts, ...shSt });
+E.launchProduct('dsn_sh', 400, null);
+shS.competitors.forEach(c => { c.nextReleaseIn = 9999; c.products = []; });
+shS.products[0].units = 100000;
+const shPhone = E.playerShare('smartphone');
+check('B6: per-segment share computed', shPhone > 0.9 && shPhone <= 1, Math.round(shPhone * 100) + '%');
+check('B6: empty segment share is 0', E.playerShare('console') === 0);
+const shAvg = E.playerShare();
+check('B6: overall share averages across segments', shAvg > 0 && shAvg <= 1, Math.round(shAvg * 100) + '%');
+
+// Save migration v1 → v2 (calendar clamp)
+E.newGame('Mig', 0, 'standard');
+E.setSpeed(0);
+E.state.time.day = 30; E.state.time.month = 2;
+E.saveTo(2);
+const migRaw = JSON.parse(global.localStorage.getItem('dtc-slot-2'));
+migRaw.meta.version = 1;
+global.localStorage.setItem('dtc-slot-2', JSON.stringify(migRaw));
+E.loadFrom(2);
+check('v1 save migrates: Feb 30 clamped to Feb 28', E.state.time.day === 28 && E.state.time.month === 2, E.dateLabel());
+check('v1 save migrates: version bumped to 2', E.state.meta.version === 2);
+check('migrated save has weekday', typeof E.state.time.weekday === 'number');
+
 function fmt(n) { return Math.round(n).toLocaleString(); }
 
 console.log('');

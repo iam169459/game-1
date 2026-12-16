@@ -26,7 +26,7 @@
     stateSeq = 0;
     const s = {
       meta: { version: DATA.SAVE_VERSION, companyName: companyName || 'My Tech Co', logo: logoId || '📱', difficulty: diff.name, createdAt: now(), savedAt: now(), tutorialSeen: false },
-      time: { day: 1, month: 1, year: 2026, speed: 1, paused: true },
+      time: { day: 1, month: 1, year: 2026, weekday: 3, speed: 1, paused: true },
       money: diff.money,
       reputation: 25,
       competitorSpeed: diff.competitorSpeed,
@@ -195,15 +195,25 @@
   engine.dateLabel = function () {
     const s = engine.state;
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${months[(s.time.month - 1) % 12]} ${s.time.day % 30 === 0 ? 30 : s.time.day % 30}, ${s.time.year}`;
+    return `${months[(s.time.month - 1) % 12]} ${s.time.day}, ${s.time.year}`;
+  };
+
+  engine.daysInMonth = function (year, month) {
+    return DATA.MONTH_DAYS[(month - 1) % 12];
   };
 
   engine.tick = function () {
     const s = engine.state;
     if (!s || s.time.paused) return;
     s.time.day++;
-    if (s.time.day > 30) { s.time.day = 1; s.time.month++; }
-    if (s.time.month > 12) { s.time.month = 1; s.time.year++; }
+    s.time.weekday = ((s.time.weekday || 0) + 1) % 7;
+    const dim = engine.daysInMonth(s.time.year, s.time.month);
+    if (s.time.day > dim) {
+      s.time.day = 1;
+      s.time.month++;
+      if (s.time.month > 12) { s.time.month = 1; s.time.year++; }
+    }
+    if (s.time.weekday === 0) engine.tickWeek();
 
     engine.tickProduction();
     engine.tickSales();
@@ -213,9 +223,18 @@
     engine.tickMarketing();
     engine.tickEvents();
 
-    if (s.time.day === 30) engine.monthClose();
-    if (s.time.day % 30 === 15) engine.autosave();
+    if (s.time.day === engine.daysInMonth(s.time.year, s.time.month)) engine.monthClose();
+    if (s.time.day === 15) engine.autosave();
     engine.emit('tick');
+  };
+
+  engine.tickWeek = function () {
+    const s = engine.state;
+    const week = s.salesHistory.slice(-7).reduce((a, x) => ({ units: a.units + x.units, revenue: a.revenue + x.revenue }), { units: 0, revenue: 0 });
+    if (week.units > 0) {
+      engine.notify('📈', `Weekly report: ${Math.round(week.units).toLocaleString()} units, $${Math.round(week.revenue).toLocaleString()} revenue`, 'info');
+    }
+    engine.emit('week');
   };
 
   // ---------- production (Phase 5) ----------
@@ -274,27 +293,34 @@
   engine.consumeComponents = function (design, qty) {
     const s = engine.state;
     const type = DATA.DEVICE_TYPES[design.type];
-    let missing = null;
+    const discount = 1 - (s.mods.componentDiscount || 0);
+    const evMult = s.marketEvent && s.marketEvent.componentCost ? s.marketEvent.componentCost : 1;
+    const needs = [];
+    let totalBill = 0;
     for (const part of type.parts) {
       const cid = design.parts[part];
       if (!cid) continue;
       const have = s.inventory[cid] || 0;
       if (have < qty && !s.autoBuy) return false;
-    }
-    for (const part of type.parts) {
-      const cid = design.parts[part];
-      if (!cid) continue;
-      const comp = engine.componentById(cid);
-      const need = qty - (s.inventory[cid] || 0);
+      const need = Math.max(0, qty - have);
       if (need > 0) {
-        const price = Math.round(comp.cost * (1 - (s.mods.componentDiscount || 0)) * (s.marketEvent && s.marketEvent.componentCost ? s.marketEvent.componentCost : 1));
-        const bill = price * need;
-        if (s.money < bill) return false;
+        const comp = engine.componentById(cid);
+        totalBill += Math.round(comp.cost * discount * evMult) * need;
+      }
+      needs.push([cid, qty]);
+    }
+    if (totalBill > s.money) return false;
+    for (const [cid, q] of needs) {
+      const have = s.inventory[cid] || 0;
+      if (have < q) {
+        const need = q - have;
+        const comp = engine.componentById(cid);
+        const bill = Math.round(comp.cost * discount * evMult) * need;
         s.money -= bill;
         s.finance.monthCOGS += bill;
-        s.inventory[cid] = (s.inventory[cid] || 0) + need;
+        s.inventory[cid] = q;
       }
-      s.inventory[cid] -= qty;
+      s.inventory[cid] -= q;
     }
     return true;
   };
@@ -329,6 +355,20 @@
     return s.time.month === 11 || s.time.month === 12 ? 1.35 : 1;
   };
 
+  engine.productBoost = function (p) {
+    const s = engine.state;
+    let boost = 0;
+    const regions = p.regions && p.regions.length ? p.regions : s.regionsUnlocked;
+    for (const c of s.campaigns) {
+      if (c.productId && c.productId !== p.id) continue;
+      if (c.regionId !== 'all' && !regions.includes(c.regionId)) continue;
+      boost += c.boost * (c.daysLeft / 14);
+    }
+    const ev = s.marketEvent;
+    if (ev && ev.playerBoost) boost += ev.playerBoost;
+    return boost;
+  };
+
   engine.tickSales = function () {
     const s = engine.state;
     const season = engine.seasonalFactor();
@@ -346,7 +386,7 @@
       for (const p of playerProducts) {
         const design = s.designs.find(d => d.id === p.designId);
         const value = design ? engine.designValue(design) : 50;
-        pool.push({ isPlayer: true, p, value, price: p.price, brand: 0, momentum: p.momentum });
+        pool.push({ isPlayer: true, p, value, price: p.price, brand: 0, momentum: p.momentum, boost: engine.productBoost(p) });
       }
       if (!pool.length) continue;
       const fairPrice = (v) => type.refPrice * (0.45 + (v / 100) * 1.15);
@@ -354,7 +394,10 @@
         const brand = e.isPlayer ? (s.reputation / 100) * 55 : e.brand;
         const u = clamp(fairPrice(e.value) / Math.max(1, e.price), 0.25, 2.4);
         let a = e.value * Math.pow(u, 1.35) * (0.55 + brand / 90) * e.momentum;
-        if (e.isPlayer) a *= (0.7 + s.reputation / 160);
+        if (e.isPlayer) {
+          a *= (0.7 + s.reputation / 160);
+          a *= (1 + (e.boost || 0) / 100);
+        }
         return Math.max(a, 1);
       });
       const totalAttr = attrs.reduce((a, b) => a + b, 0);
@@ -402,10 +445,20 @@
     }
   };
 
-  engine.playerShare = function () {
+  engine.playerShare = function (typeKey) {
     const s = engine.state;
-    const entries = engine.marketShareByType('smartphone');
-    return entries.filter(e => e.player).reduce((a, e) => a + e.share, 0);
+    if (typeKey) {
+      return engine.marketShareByType(typeKey).filter(e => e.player).reduce((a, e) => a + e.share, 0);
+    }
+    const types = Object.keys(DATA.DEVICE_TYPES);
+    let sum = 0, count = 0;
+    for (const t of types) {
+      const entries = engine.marketShareByType(t);
+      if (!entries.length) continue;
+      sum += entries.filter(e => e.player).reduce((a, e) => a + e.share, 0);
+      count++;
+    }
+    return count ? sum / count : 0;
   };
 
   engine.marketShareByType = function (typeKey) {
@@ -925,7 +978,14 @@
   engine.migrate = function (data) {
     let v = data.meta.version || 0;
     if (v > DATA.SAVE_VERSION) return null;
+    const fixCalendar = (d) => {
+      d.time.weekday = d.time.weekday || 0;
+      const dim = engine.daysInMonth(d.time.year, d.time.month);
+      if (d.time.day > dim) d.time.day = dim;
+    };
     const migrations = {
+      0: fixCalendar,
+      1: fixCalendar
     };
     while (v < DATA.SAVE_VERSION) {
       const step = migrations[v];

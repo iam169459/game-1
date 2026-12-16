@@ -1,7 +1,7 @@
 # Device Tycoon — Development Plan
 
 Living document for the Device Tycoon evolution project. Created during the STEP 1 repository audit.
-Baseline: commit `c625a3e` (PR #2). All baseline tests green at time of audit (`npm test`).
+Baseline: commit `c625a3e` (PR #2). All tests green (`npm test`). P1 complete: save version is now 2 (calendar migration from v0/v1).
 
 ---
 
@@ -70,7 +70,7 @@ Each phase: implement → test (`npm test` + targeted assertions) → commit sep
 
 | Phase | Scope | STEP |
 |-------|-------|------|
-| **P1 — Engine correctness & clock** | Fix B1–B5: wire campaign boost + event playerBoost into sales; real calendar (variable month lengths, correct date labels, no Feb 30); make `consumeComponents` transactional (pre-check all costs); fix Debt card; add weekly processing hook; per-segment player share (B6). Regression-test all. | 2 |
+| **P1 — Engine correctness & clock** ✅ | Fix B1–B5: wire campaign boost + event playerBoost into sales; real calendar (variable month lengths, correct date labels, no Feb 30); make `consumeComponents` transactional (pre-check all costs); fix Debt card; add weekly processing hook; per-segment player share (B6). Regression-test all. **DONE — commit `P1`, save v1→v2 migration added.** | 2 |
 | **P2 — Device design depth** | Development budget/time for designs, model names + generations, appearance/weight/dimensions/color options (cosmetic stats feeding appeal), cooling category + power consumption stat, target segment selection. | 3 |
 | **P3 — Chip lab depth** | GPU development, chip families, heat output, manufacturing complexity; heat/compat constraints on device designs. | 4 |
 | **P4 — OS lab polish** | Compatibility management per device type, licensing income option, OS teams (programmer allocation). | 5 |

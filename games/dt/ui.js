@@ -757,7 +757,7 @@
         ${statCard('Cash', fmtM(s.money))}
         ${statCard('Revenue (MTD)', fmtM(f.monthRevenue || (last && last.revenue) || 0))}
         ${statCard('Profit (last month)', last ? fmtM(last.profit) : '—', last ? 'rev ' + fmtM(last.revenue) : '')}
-        ${statCard('Debt', fmtM(debt), debt ? Math.round((1 - (s.money > 0 ? 0 : 0)) * 100) + '%' : 'No loans')}
+        ${statCard('Debt', fmtM(debt), debt ? Math.round(debt / D.LOAN.maxDebt * 100) + '% of credit limit' : 'No loans')}
       </div>
       ${sectionTitle('Revenue vs profit')}
       <div class="dt-card"><canvas id="dt-chart-fin" style="width:100%;height:200px"></canvas></div>
