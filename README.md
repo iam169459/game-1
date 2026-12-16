@@ -15,22 +15,31 @@ Scores persist locally via `localStorage`, and the four arcade games (Snake, Tet
 
 ## Backend (global leaderboards)
 
-`api/leaderboard.js` is a zero-dependency Vercel Serverless Function that stores scores in **Vercel KV** (Upstash Redis) via its REST API — `GET/POST /api/leaderboard?game=<name>`.
+Two entry points share one implementation in `lib/leaderboard-core.js`:
 
-To enable it:
+- **Production (Vercel):** `api/leaderboard.js` is a zero-dependency Vercel Serverless Function — `GET/POST /api/leaderboard?game=<name>`, storing scores in **Vercel KV** (Upstash Redis REST API).
+- **Local (npm):** `server.js` is an Express server that serves the whole site and the same API, using the KV store when `KV_REST_API_URL`/`KV_REST_API_TOKEN` are set, or an in-memory store otherwise.
+
+```bash
+npm install
+npm start        # http://localhost:3000
+```
+
+To enable the production KV store:
 
 1. Vercel dashboard → your project → **Storage** tab → **Create Database** → **KV**
 2. Connect the store to the `game-1` project — this adds the `KV_REST_API_URL` and `KV_REST_API_TOKEN` environment variables automatically
 3. **Redeploy** (Deployments → latest → Redeploy)
 
-Until the KV store is connected, games work exactly as before and the leaderboard panel shows "unavailable".
+Until the KV store is connected, the deployed leaderboard shows "unavailable" while `npm start` locally keeps scores in memory.
 
 ## Run locally
 
-Open `index.html` in a browser, or serve the folder:
+Open `index.html` in a browser, serve statically, or run the full backend:
 
 ```bash
-npx serve .
+npm install && npm start   # site + API on http://localhost:3000
+npx serve .                # static files only
 ```
 
 ## Deploy on Vercel
