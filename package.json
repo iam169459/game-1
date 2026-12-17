@@ -6,7 +6,10 @@
   "description": "Browser game arcade with a global leaderboard backend",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/engine.test.mjs"
+    "test": "node test/engine.test.mjs",
+    "test:ui": "node test/ui.test.mjs",
+    "test:systems": "node test/systems.test.mjs",
+    "test:all": "npm test && npm run test:ui && npm run test:systems"
   },
   "dependencies": {
     "express": "^4.21.2"

@@ -223,11 +223,11 @@ DT.engine.canStartResearch = function (s, id) {
   const node = DT.RESEARCH[id];
   if (!node || s.research.active || s.research.unlocked.includes(id)) return { error: 'Unavailable.' };
   for (const r of node.req) if (!s.research.unlocked.includes(r)) return { error: 'Requires ' + DT.RESEARCH[r].name + '.' };
-  const speed = Math.max(1, s.employees.filter(e => e.role === 'researcher').length);
-  if (speed < 1) return { error: 'Hire at least one Researcher.' };
+  const researchers = s.employees.filter(e => e.role === 'researcher').length;
+  if (researchers < 1) return { error: 'Hire at least one Researcher.' };
   if (!DT.canAfford(s, node.cost)) return { error: 'Cannot afford ' + DT.fmtMoney(node.cost) + '.' };
   if (s.company.researchPoints < node.rp) return { error: 'Need ' + Math.ceil(node.rp - s.company.researchPoints) + ' more research points.' };
-  return { ok: true, duration: Math.max(10, Math.round(node.dur / Math.min(4, speed))) };
+  return { ok: true, duration: Math.max(10, Math.round(node.dur / Math.min(4, researchers))) };
 };
 
 DT.engine.startResearch = function (s, id) {

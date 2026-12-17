@@ -67,6 +67,7 @@ document.querySelector('#o-name').value = 'UI OS';
 document.querySelector('#o-start').click();
 check('OS project started via UI', DT.state.osProjects.length === 1);
 
+DT.state.employees.push({ id: 'emp-ui-r', role: 'researcher', name: 'Rex', skill: 1, exp: 5, salary: 6000, satisfaction: 80, level: 1, training: 0 });
 document.querySelector('.sidebar button[data-page="research"]').click();
 DT.state.company.researchPoints += 200;
 const rBtn = document.querySelector('button[data-research="lipoly"]');
