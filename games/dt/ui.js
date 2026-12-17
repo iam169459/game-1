@@ -190,9 +190,35 @@
     if (!force && t - UI.lastRender < 400) return;
     UI.lastRender = t;
     UI.updateTopbar();
+    UI.updateAdvisor();
     const view = UI.views[UI.currentView] || UI.views.dashboard;
     $('dt-view').innerHTML = view();
     UI.afterRender();
+  };
+
+  // ---------- advisor bar ----------
+  UI.advisorDismissed = (() => {
+    try { return JSON.parse(localStorage.getItem('dt-advisor-dismissed') || '{}'); } catch (e) { return {}; }
+  })();
+  UI.updateAdvisor = function () {
+    const el = $('dt-advisor');
+    if (!el || !E.state) return;
+    const list = (E.suggestions() || []).filter(x => !UI.advisorDismissed[x.id]);
+    if (!list.length) { el.innerHTML = ''; return; }
+    el.innerHTML =
+      `<div class="dt-adv-head">💡 Suggestions</div>` +
+      list.map(x =>
+        `<div class="dt-advisor-item dt-adv-${x.severity}">` +
+        `<span class="dt-adv-icon">${x.icon}</span>` +
+        `<span class="dt-adv-text">${x.text}</span>` +
+        `<button class="dt-adv-go" onclick="DT_UI.nav('${x.view}')">Go →</button>` +
+        `<button class="dt-adv-x" title="Dismiss" onclick="DT_UI.dismissSuggestion('${x.id}')">✕</button>` +
+        `</div>`).join('');
+  };
+  UI.dismissSuggestion = function (id) {
+    UI.advisorDismissed[id] = true;
+    try { localStorage.setItem('dt-advisor-dismissed', JSON.stringify(UI.advisorDismissed)); } catch (e) {}
+    UI.updateAdvisor();
   };
 
   UI.afterRender = function () {

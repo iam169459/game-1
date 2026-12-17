@@ -84,6 +84,26 @@
     }
     .dt-speed button.active { background: var(--dt-accent); color: #fff; border-color: var(--dt-accent); }
     .dt-view { padding: 1.25rem; max-width: 1200px; margin: 0 auto; }
+    .dt-advisor { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.7rem 1.25rem 0; max-width: 1200px; margin: 0 auto; width: 100%; }
+    .dt-advisor:empty { display: none; }
+    .dt-adv-head { color: var(--dt-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    .dt-advisor-item {
+      display: flex; align-items: center; gap: 0.6rem;
+      background: var(--dt-panel); border: 1px solid var(--dt-border);
+      border-left: 3px solid var(--dt-accent);
+      border-radius: 10px; padding: 0.5rem 0.7rem; font-size: 0.86rem;
+    }
+    .dt-advisor-item.dt-adv-critical { border-left-color: var(--dt-bad); }
+    .dt-advisor-item.dt-adv-warn { border-left-color: var(--dt-warn); }
+    .dt-adv-icon { font-size: 1rem; }
+    .dt-adv-text { flex: 1; color: var(--dt-text); }
+    .dt-adv-go {
+      background: var(--dt-accent); color: #fff; border: none; border-radius: 7px;
+      padding: 0.28rem 0.65rem; font-size: 0.78rem; cursor: pointer; white-space: nowrap;
+    }
+    .dt-adv-go:hover { filter: brightness(1.1); }
+    .dt-adv-x { background: none; border: none; color: var(--dt-muted); cursor: pointer; font-size: 0.85rem; padding: 0.15rem; }
+    .dt-adv-x:hover { color: var(--dt-text); }
 
     /* Cards & layout */
     .dt-card { background: var(--dt-panel); border: 1px solid var(--dt-border); border-radius: 12px; padding: 0.9rem 1rem; margin-bottom: 0.75rem; box-shadow: var(--dt-shadow); }
@@ -182,6 +202,8 @@
       .dt-burger { display: block; }
       .dt-cols { grid-template-columns: 1fr; }
       .dt-view { padding: 0.9rem; }
+      .dt-advisor { padding: 0.5rem 0.9rem 0; }
+      .dt-adv-text { font-size: 0.8rem; }
       .dt-emp-side { width: 110px; }
     }
   </style>
@@ -204,6 +226,7 @@
           <button data-speed="4" onclick="DT_ENGINE.setSpeed(4)" title="Very fast">4×</button>
         </div>
       </div>
+      <div class="dt-advisor" id="dt-advisor" aria-live="polite"></div>
       <div class="dt-view" id="dt-view"></div>
     </main>
   </div>
