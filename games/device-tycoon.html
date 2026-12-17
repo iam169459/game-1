@@ -78,6 +78,13 @@
     .dt-rep { color: var(--dt-muted); font-size: 0.9rem; }
     .dt-spacer { flex: 1; }
     .dt-speed { display: flex; gap: 0.3rem; }
+    .dt-cloud-pill { font-size: 0.75rem; color: var(--dt-muted); background: var(--dt-panel); border: 1px solid var(--dt-border); border-radius: 999px; padding: 0.2rem 0.7rem; }
+    .dt-cloud-btn { cursor: pointer; font-family: inherit; }
+    .dt-cloud-btn:hover { color: var(--dt-text); }
+    .dt-check { display: block; margin: 0.4rem 0; }
+    .dt-offline-card { margin: 0.5rem 0; }
+    .dt-brow { border-top: 1px solid var(--dt-border); padding-top: 0.5rem; margin-top: 0.5rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .dt-full { width: 100%; margin: 0.3rem 0; }
     .dt-speed button {
       background: var(--dt-panel); border: 1px solid var(--dt-border); color: var(--dt-muted);
       border-radius: 8px; padding: 0.3rem 0.65rem; cursor: pointer; font-size: 0.85rem; font-weight: 700;
@@ -218,6 +225,7 @@
         <span class="dt-topbar-money" id="dt-money">$0</span>
         <span class="dt-rep" id="dt-rep">⭐ —</span>
         <span class="dt-spacer"></span>
+        <span id="dt-cloud"></span>
         <a href="../index.html" style="color:var(--dt-muted);font-size:0.85rem;text-decoration:none;">← Arcade</a>
         <div class="dt-speed">
           <button data-speed="0" onclick="DT_ENGINE.setSpeed(0)" title="Pause">⏸</button>
@@ -232,8 +240,11 @@
   </div>
   <div class="dt-toasts" id="dt-toasts"></div>
 
+  <script src="/api/config.js"></script>
   <script src="dt/data.js"></script>
   <script src="dt/engine.js"></script>
   <script src="dt/ui.js"></script>
+  <script src="dt/supabase-client.js"></script>
+  <script src="dt/cloud.js"></script>
 </body>
 </html>
