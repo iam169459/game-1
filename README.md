@@ -21,6 +21,18 @@ A deep browser simulation (see `DEVELOPMENT_PLAN.md` for the architecture and au
 npm test
 ```
 
+### How to play (short version)
+
+1. **Employees** — hire Engineers, a Researcher and a Designer; staff drive all progress.
+2. **Design Studio** — design a device (supplier chip, cheap parts, price near the shown fair value).
+3. **Factories** — build one (Asia is cheapest), set a production line for your finished product.
+4. **Products** — press 🚀 Launch once inventory builds up.
+5. **Marketing** — run a campaign to raise awareness and demand.
+6. **Research / Chip Lab / OS Lab** — reinvest profits, then design a better generation 2.
+7. **World** — open offices and distribution centers abroad to multiply sales.
+
+Pause stops everything; speed buttons are in the top bar. The in-game **How to Play** page repeats this guide.
+
 ## Backend (global leaderboards)
 
 Two entry points share one implementation in `lib/leaderboard-core.js`:

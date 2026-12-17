@@ -125,6 +125,7 @@ const PAGES = {};
 
 PAGES.dashboard = {
   title: 'Dashboard',
+  hint: "Live snapshot of your company — every number here comes straight from the simulation.",
   render(s) {
     const month = s.finance.month;
     const profit = month.revenue - month.cogs - month.salaries - month.research - month.marketing - month.factory - month.other - month.interest;
@@ -195,6 +196,7 @@ PAGES.dashboard = {
 
 PAGES.products = {
   title: 'Products',
+  hint: "Everything you've developed. Launch finished devices, set prices, manage stock and retire weak sellers.",
   render(s) {
     if (s.products.length === 0) return '<div class="panel"><div class="empty">No products yet. Design your first device in the Design Studio.</div></div>';
     return `
@@ -264,6 +266,7 @@ PAGES.products = {
 
 PAGES.design = {
   title: 'Design Studio',
+  hint: "Pick a category, choose parts, set a budget and a price. Better parts cost more per unit but raise quality — and quality is what customers pay for.",
   render(s) {
     const unlocked = new Set(s.research.unlocked);
     const catSel = Object.entries(DT.DEVICE_CATEGORIES).map(([id, c]) =>
@@ -352,7 +355,7 @@ PAGES.design = {
         <div><span>Your price</span> <strong>${DT.fmtMoney(d.price)}</strong></div>
         <div><span>Margin</span> <strong>${((d.price - specs.unitCost) / Math.max(1, d.price) * 100).toFixed(0)}%</strong></div>
         <div><span>Power draw</span> <strong>${specs.power > 0 ? specs.power + ' (hungry)' : specs.power + ' (efficient)'}</strong></div>
-        <div><span>Est. dev time</span> <strong>~${Math.ceil(d.budget < cat.devCost * 0.5 ? Infinity : d.workNeeded || 0) === Infinity ? '—' : ''}${Math.ceil(cat.devCost / 800 / Math.max(0.5, DT.engine.designProgressPerDay(s)))} days</strong></div>`;
+        <div><span>Est. dev time</span> <strong>~${Math.ceil(cat.devCost / 3000 / Math.max(0.5, DT.engine.designProgressPerDay(s)))} days</strong></div>`;
     };
     $('#d-cat').addEventListener('change', () => { renderComps(); preview(); });
     ['#d-chip', '#d-os', '#d-app', '#d-build', '#d-price', '#d-budget', '#d-seg'].forEach(sel =>
@@ -373,6 +376,7 @@ PAGES.design = {
 
 PAGES.chips = {
   title: 'Chip Lab',
+  hint: "Custom processors make your devices faster and cheaper than supplier chips. Chip Designers finish projects faster.",
   render(s) {
     const unlocked = new Set(s.research.unlocked);
     return `
@@ -445,6 +449,7 @@ PAGES.chips = {
 
 PAGES.os = {
   title: 'OS Lab',
+  hint: "Operating systems add quality to every device that ships with them. Keep bugs low before release for higher scores.",
   render(s) {
     return `
       <div class="panel">
@@ -498,6 +503,7 @@ PAGES.os = {
 
 PAGES.research = {
   title: 'Research',
+  hint: "Researchers earn points every day. Spend points + cash to unlock better components, chips and factory tech.",
   render(s) {
     const unlocked = new Set(s.research.unlocked);
     const byCat = {};
@@ -544,6 +550,7 @@ PAGES.research = {
 
 PAGES.factories = {
   title: 'Factories',
+  hint: "Factories turn components into sellable inventory. Assign a product and a daily quantity to each line.",
   render(s) {
     const facs = s.factories.map(f => {
       const cap = DT.engine.factoryCapacity(f);
@@ -628,6 +635,7 @@ PAGES.factories = {
 
 PAGES.employees = {
   title: 'Employees',
+  hint: "People drive everything: engineers build devices, researchers earn points, workers run factories. Keep them paid and happy.",
   render(s) {
     const byDept = {};
     s.employees.forEach(e => { (byDept[DT.EMPLOYEE_ROLES[e.role].dept] = byDept[DT.EMPLOYEE_ROLES[e.role].dept] || []).push(e); });
@@ -678,6 +686,7 @@ PAGES.employees = {
 
 PAGES.marketing = {
   title: 'Marketing',
+  hint: "Campaigns raise brand and product awareness, which lifts demand — they support sales, they never guarantee them.",
   render(s) {
     const prods = s.products.filter(p => p.launched && !p.discontinued);
     return `
@@ -728,6 +737,7 @@ PAGES.marketing = {
 
 PAGES.market = {
   title: 'Market',
+  hint: "Watch demand conditions, your market share, and what your rivals are launching and charging.",
   render(s) {
     const shares = DT.engine.marketShares(s);
     return `
@@ -765,6 +775,7 @@ PAGES.market = {
 
 PAGES.world = {
   title: 'World',
+  hint: "Your home region always sells. Open offices and distribution centers abroad to sell at full strength there.",
   render(s) {
     return `
       <div class="panel">
@@ -808,6 +819,7 @@ PAGES.world = {
 
 PAGES.finance = {
   title: 'Finance',
+  hint: "Every dollar in the game flows through this ledger — revenue, costs, loans, taxes and profit.",
   render(s) {
     const m = s.finance.month, y = s.finance.year;
     const mProfit = m.revenue - m.cogs - m.salaries - m.research - m.marketing - m.factory - m.other - m.interest;
@@ -883,6 +895,7 @@ PAGES.finance = {
 
 PAGES.settings = {
   title: 'Settings',
+  hint: "Save slots, autosave, export/import and starting over. Loading a slot always asks first.",
   render(s) {
     const slots = DT.SAVE_SLOTS.map(slot => {
       const info = DT.slotInfo(slot);
@@ -944,13 +957,57 @@ PAGES.settings = {
   }
 };
 
+PAGES.help = {
+  title: 'How to Play',
+  hint: 'The whole game in one page — what to do, in what order, and why.',
+  render() {
+    return `
+      <div class="panel">
+        <h3>🎯 Goal</h3>
+        <p class="muted" style="color:var(--muted);font-size:0.88rem;">
+          You run a small technology company with $5M and a home office in North America.
+          Design devices, develop your own chips and operating systems, manufacture them, and grow
+          into a global corporation — while four AI rivals compete for the same customers.
+          The game runs in real time: use the ⏸ / ▶ / ⏩ / ⏭ buttons in the top bar to pause or speed it up.
+        </p>
+      </div>
+      <div class="panel">
+        <h3>🧭 Your first hour — step by step</h3>
+        <div class="row"><span><strong>1.</strong> 👥 <strong>Employees</strong> — hire a couple of Engineers, a Researcher and a Designer. Staff drive all progress.</span></div>
+        <div class="row"><span><strong>2.</strong> ✏️ <strong>Design Studio</strong> — design a smartphone: pick a supplier chip, cheap parts, set a price near the shown fair value. Budget $800K.</span></div>
+        <div class="row"><span><strong>3.</strong> 🏭 <strong>Factories</strong> — build a factory (Asia is cheapest), then set a production line for your finished product.</span></div>
+        <div class="row"><span><strong>4.</strong> 📦 <strong>Products</strong> — once inventory builds up, press <strong>🚀 Launch</strong>. Sales start immediately.</span></div>
+        <div class="row"><span><strong>5.</strong> 📣 <strong>Marketing</strong> — run a Social Media campaign for your product to raise awareness and demand.</span></div>
+        <div class="row"><span><strong>6.</strong> 🔬 <strong>Research + Chip Lab + OS Lab</strong> — reinvest profits into better parts, your own processor and an OS. Then design a <strong>generation 2</strong> that beats your first device.</span></div>
+        <div class="row"><span><strong>7.</strong> 🌍 <strong>World</strong> — open offices and distribution centers abroad to multiply sales.</span></div>
+      </div>
+      <div class="panel">
+        <h3>💵 How the economy works</h3>
+        <div class="row"><span><strong>Quality</strong> comes from your parts, chip, OS and build — it sets the fair price customers accept.</span></div>
+        <div class="row"><span><strong>Demand</strong> grows with quality, awareness (marketing) and a fair price; it falls if you overprice or run out of stock.</span></div>
+        <div class="row"><span><strong>Production</strong> converts cash + components into inventory. Lines faster than demand just turn cash into stockpiles — match them.</span></div>
+        <div class="row"><span><strong>Costs</strong> hit monthly: payroll, factory upkeep, campaign days, loan interest. Taxes are charged once a year on profit.</span></div>
+        <div class="row"><span><strong>Valuation</strong> follows cash, inventory, revenue, brand and debt — loans beyond your credit limit are refused.</span></div>
+      </div>
+      <div class="panel">
+        <h3>💡 Tips</h3>
+        <div class="row"><span>⏸ Pause is a real pause — nothing in the world moves while it's on.</span></div>
+        <div class="row"><span>💾 The game autosaves; use Settings for manual slots and export/import backups.</span></div>
+        <div class="row"><span>⭐ Watch product ratings: prices above fair value slowly hurt them.</span></div>
+        <div class="row"><span>🛒 Check the Market page often — rivals launch new products and price cuts.</span></div>
+        <div class="row"><span>⚠️ Events (shortages, recessions, hype cycles) change the market temporarily — plan around them.</span></div>
+      </div>`;
+  }
+};
+
 /* ---------- navigation + boot ---------- */
 
 DT.NAV = [
   ['dashboard', '📊', 'Dashboard'], ['products', '📦', 'Products'], ['finance', '💰', 'Finance'],
   ['design', '✏️', 'Design Studio'], ['chips', '🧮', 'Chip Lab'], ['os', '💾', 'OS Lab'],
   ['research', '🔬', 'Research'], ['factories', '🏭', 'Factories'], ['employees', '👥', 'Employees'],
-  ['marketing', '📣', 'Marketing'], ['market', '🛒', 'Market'], ['world', '🌍', 'World'], ['settings', '⚙️', 'Settings']
+  ['marketing', '📣', 'Marketing'], ['market', '🛒', 'Market'], ['world', '🌍', 'World'], ['settings', '⚙️', 'Settings'],
+  ['help', '❓', 'How to Play']
 ];
 
 DT.ui.closeModal = closeModal;
