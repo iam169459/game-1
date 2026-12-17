@@ -613,6 +613,53 @@ check('P5: ai2 starts once researchers hired', E.startResearch('ai2').ok);
 check('P5: rush rejects non-active node', !E.rushResearch('cool3').ok);
 
 
+// ---------- Advisor: suggestion bar ----------
+console.log('== Advisor: suggestion bar ==');
+E.newGame('AdvisorCorp', 3, 'standard');
+const AS = E.state;
+const ids = () => E.suggestions().map(x => x.id);
+const byId = id => E.suggestions().find(x => x.id === id);
+
+check('advisor: flagged to design a first device', ids().includes('first-design'));
+check('advisor: sorted by severity, max 4', (() => {
+  const rank = { critical: 0, warn: 1, info: 2 };
+  const list = E.suggestions();
+  return list.length <= 4 && list.every((x, i, a) => !i || rank[a[i - 1].severity] <= rank[x.severity]);
+})());
+
+const advParts = { processor: 'p_a2', ram: 'r_2', storage: 's_2', display: 'd_2', battery: 'b_2', camera: 'c_2', materials: 'm_2', connectivity: 'w_2', os: 'os:stock' };
+check('advisor: design project starts', E.startDesignProject({ type: 'smartphone', name: 'Adv 1', model: 'A1', generation: 1, budget: 60000, parts: advParts, appearance: 'classic', colors: ['Black'], segment: 'mid' }).ok);
+let advDone = false;
+for (let i = 0; i < 40 && !advDone; i++) { E.tickProjects(); if (AS.designs.length) advDone = true; }
+check('advisor: design finished → launch suggestion', advDone && ids().includes('not-launched'));
+
+const advLaunch = E.launchProduct(AS.designs[0].id, Math.round(D.DEVICE_TYPES.smartphone.refPrice), null);
+check('advisor: launch ok', advLaunch.ok);
+check('advisor: no factory flagged once product exists', ids().includes('no-factory'));
+
+check('advisor: factory built', E.buildFactory('asia', 'Adv Plant', 2).ok);
+const advF = AS.factories[0];
+check('advisor: missing workers flagged', ids().includes('no-workers') && !ids().includes('no-factory'));
+
+E.hireWorkerBatch(advF.id, 4);
+check('advisor: workers hired → worker suggestion gone', !ids().includes('no-workers'));
+check('advisor: empty stock with no jobs flagged', ids().includes('no-jobs'));
+
+check('advisor: production job accepted', E.addProductionJob(advF.id, AS.designs[0].id, 500).ok);
+check('advisor: production job clears the no-jobs flag', !ids().includes('no-jobs'));
+
+// overpriced suggestion
+const advProd = AS.products.find(p => p.active);
+advProd.price = Math.round(D.DEVICE_TYPES.smartphone.refPrice * 3);
+const op = byId('overpriced-' + advProd.id);
+check('advisor: overpriced product flagged', !!op && op.severity === 'warn');
+
+const advA = E.suggestions().map(x => x.id), advB = E.suggestions().map(x => x.id);
+check('advisor: ids unique', new Set(advA).size === advA.length);
+check('advisor: ids stable across reads', JSON.stringify(advA) === JSON.stringify(advB));
+check('advisor: every suggestion has a nav target', E.suggestions().every(x => typeof x.view === 'string' && x.text && x.icon));
+
+
 function fmt(n) { return Math.round(n).toLocaleString(); }
 
 console.log('');

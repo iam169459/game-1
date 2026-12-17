@@ -1214,6 +1214,65 @@
     return { name: 'Tech Empire', icon: '👑', next: null };
   };
 
+  // ---------- advisor: what should I do next? ----------
+  engine.suggestions = function () {
+    const s = engine.state;
+    if (!s) return [];
+    const out = [];
+    const active = s.products.filter(p => p.active);
+    const factory = s.factories[0];
+    const assigned = factory ? s.employees.filter(e => e.role === 'worker' && e.factoryId === factory.id) : [];
+    const price = n => '$' + Math.round(n).toLocaleString();
+
+    if (s.money < 15000) {
+      out.push({ id: 'low-cash', icon: '💰', severity: 'critical', text: 'Cash is critically low (' + price(s.money) + ') — cut costs or take a loan in Finance.', view: 'finance' });
+    }
+    if (!s.designs.length && !s.designProjects.length) {
+      out.push({ id: 'first-design', icon: '✏️', severity: 'critical', text: 'Your company has nothing to sell — start by designing a device in the Design Studio.', view: 'design' });
+    } else if (!active.length) {
+      out.push({ id: 'not-launched', icon: '🚀', severity: 'critical', text: 'You have a design but nothing on sale — launch it from the Products page.', view: 'products' });
+    }
+    if (active.length) {
+      if (!factory) {
+        out.push({ id: 'no-factory', icon: '🏭', severity: 'critical', text: 'Products sell only from stock, and stock comes from a factory — build one in Factories.', view: 'factories' });
+      } else {
+        if (!assigned.length) {
+          out.push({ id: 'no-workers', icon: '👷', severity: 'critical', text: 'Your factory has no workers, so nothing gets built — hire Factory Workers in Employees (4 per production line).', view: 'employees' });
+        }
+        if (!factory.jobs.length && active.some(p => p.units <= 5)) {
+          out.push({ id: 'no-jobs', icon: '📦', severity: 'critical', text: 'Shelves are empty and nothing is in production — start a production job in Factories.', view: 'factories' });
+        }
+      }
+      if (engine.inventoryTotal() >= engine.warehouseCap()) {
+        out.push({ id: 'warehouse-full', icon: '🏬', severity: 'warn', text: 'The warehouse is full — expand capacity in Factories or cut prices to move stock.', view: 'factories' });
+      }
+      const overpriced = active.find(p => {
+        if (p.sold >= 20) return false;
+        const d = s.designs.find(x => x.id === p.designId);
+        if (!d) return false;
+        const t = DATA.DEVICE_TYPES[d.type];
+        const seg = DATA.SEGMENTS[p.segment] || DATA.SEGMENTS.mid;
+        const fair = Math.round(t.refPrice * (0.45 + engine.designValue(d) / 100 * 1.15) * seg.fairMult);
+        return p.price > fair * 1.15;
+      });
+      if (overpriced) {
+        out.push({ id: 'overpriced-' + overpriced.id, icon: '🏷️', severity: 'warn', text: overpriced.name + ' is priced well above its suggested price — lower it to attract buyers.', view: 'products' });
+      }
+      if (!s.campaigns.some(c => c.daysLeft > 0)) {
+        out.push({ id: 'no-marketing', icon: '📣', severity: 'info', text: 'No marketing is running — an active campaign gives your products a visible sales boost.', view: 'marketing' });
+      }
+    }
+    if (!s.research.active.length && s.employees.some(e => e.role === 'researcher')) {
+      out.push({ id: 'no-research', icon: '🔬', severity: 'info', text: 'Your researchers are idle — start a research project to unlock better components.', view: 'research' });
+    }
+    if (!s.designProjects.length && active.length) {
+      out.push({ id: 'next-gen', icon: '✨', severity: 'info', text: 'Nothing is in development — design the next generation before sales taper off.', view: 'design' });
+    }
+    const rank = { critical: 0, warn: 1, info: 2 };
+    return out.sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 4);
+  };
+
+
   // ---------- save system (Phase 13) ----------
   const SAVE_PREFIX = 'dtc-slot-';
   engine.listSaves = function () {

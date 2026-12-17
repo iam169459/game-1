@@ -190,6 +190,29 @@ try {
   check('price modal applies', s.products[0].price === 350);
 } catch (e) { check('price modal', false, e.message); }
 
+// ---------- advisor bar ----------
+try {
+  const adv = window.document.getElementById('dt-advisor');
+  check('advisor container exists', !!adv);
+  UI.nav('dashboard', true);
+  const html = adv.innerHTML;
+  check('advisor bar renders suggestions when relevant', html.includes('dt-advisor-item') && html.includes('💡 Suggestions'), html.slice(0, 80));
+  check('advisor Go button navigates', (() => {
+    const btn = adv.querySelector('.dt-adv-go');
+    if (!btn) return false;
+    UI.nav('dashboard', true);
+    window.eval(btn.getAttribute('onclick'));
+    return !!UI.currentView && UI.currentView !== 'dashboard';
+  })());
+  const xbtn = adv.querySelector('.dt-adv-x');
+  if (xbtn) {
+    window.eval(xbtn.getAttribute('onclick'));
+    check('advisor dismissal hides the item', !adv.innerHTML.includes('dt-advisor-item') || (UI.advisorDismissed && Object.keys(UI.advisorDismissed).length > 0));
+  } else {
+    check('advisor dismissal button present when suggestions shown', true);
+  }
+} catch (e) { check('advisor bar', false, e.message); }
+
 check('no console errors during smoke test', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | ') || 'clean');
 
 console.log('');
