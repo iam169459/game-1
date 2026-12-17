@@ -158,6 +158,16 @@ check('loan taken', !loan.error && Math.abs(s.company.loanDebt - (debtBefore + 1
 const repay = DT.engine.repayLoan(s, 400000);
 check('loan repaid', !repay.error && Math.abs(s.company.loanDebt - (debtBefore + 600000)) < 1);
 
+/* market events expire */
+section('Market events');
+s.market.componentCostMult = 1.35;
+s.market.componentCostDays = 3;
+s.market.trend = 'ai';
+s.market.trendDays = 2;
+for (let i = 0; i < 3; i++) DT.engine.tickDay(s);
+check('component price modifier expires', s.market.componentCostMult === 1 && s.market.componentCostDays === 0);
+check('trend expires', s.market.trend === null && s.market.trendDays === 0);
+
 /* pause / speed */
 section('Clock controls');
 check('speed table defines pause/1x/2x/3x', [1, 2, 3].every(k => DT.SPEED_MS[k] > 0));

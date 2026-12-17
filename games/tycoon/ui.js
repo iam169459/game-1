@@ -418,8 +418,8 @@ PAGES.chips = {
     const preview = () => {
       const cores = Number($('#c-cores').value) || 1;
       const clock = Number($('#c-clock').value) || 1000;
-      const arch = DT.CHIP_ARCHS.find(a => a.id === $('#c-arch').value);
-      const node = DT.CHIP_NODES.find(n => n.id === $('#c-node').value);
+      const arch = DT.CHIP_ARCHS.find(a => a.id === $('#c-arch').value) || DT.CHIP_ARCHS[0];
+      const node = DT.CHIP_NODES.find(n => n.id === $('#c-node').value) || DT.CHIP_NODES[0];
       const gpu = $('#c-gpu').checked;
       const perf = Math.round(cores * Math.sqrt(clock) * arch.mult * node.eff * 0.15);
       const cost = Math.round((30 + cores * 6 + clock * 0.12) * node.costPerMm2 * (gpu ? 1.3 : 1));
@@ -478,7 +478,7 @@ PAGES.os = {
         <h3>Released systems</h3>
         ${s.osVersions.length === 0 ? '<div class="empty">No OS released yet.</div>' : `
         <table class="tbl"><tr><th>System</th><th>Quality</th><th>Known bugs</th><th>Devices using it</th><th>Released</th></tr>
-        ${s.osVersions.map(o => `<tr><td>${esc(o.name)} ${esc(o.version)}</td><td>${o.quality}/100</td><td>${o.bugs}</td><td>${s.products.filter(p => p.os === o.id).length}</td><td>${DT.dateLabel({ day: 1, month: (o.releasedDay % 12) + 1, year: 2025 + Math.floor(o.releasedDay / 360) })}</td></tr>`).join('')}
+        ${s.osVersions.map(o => `<tr><td>${esc(o.name)} ${esc(o.version)}</td><td>${o.quality}/100</td><td>${o.bugs}</td><td>${s.products.filter(p => p.os === o.id).length}</td><td>${esc(o.releasedLabel || '—')}</td></tr>`).join('')}
         </table>`}
       </div>`;
   },

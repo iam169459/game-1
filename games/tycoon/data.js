@@ -109,7 +109,7 @@ DT.CHIP_ARCHS = [
   { id: 'arch-d', name: 'Neural fusion', mult: 2.2,  reqResearch: 'npu' }
 ];
 DT.CHIP_NODES = [
-  { id: 'n28', name: '28 nm', eff: 1.0, costPerMm2: 1.0, reqResearch: 'node28' },
+  { id: 'n28', name: '28 nm', eff: 1.0, costPerMm2: 1.0, reqResearch: null },
   { id: 'n14', name: '14 nm', eff: 1.2, costPerMm2: 1.2, reqResearch: 'node14' },
   { id: 'n7',  name: '7 nm',  eff: 1.45, costPerMm2: 1.5, reqResearch: 'node7' },
   { id: 'n5',  name: '5 nm',  eff: 1.7, costPerMm2: 1.9, reqResearch: 'node5' },

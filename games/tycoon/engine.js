@@ -345,7 +345,6 @@ DT.engine.runProduction = function (s) {
       const good = units - defects;
       p.inventory += good;
       producedToday += units;
-      s.finance.month.cogs += 0;
       f.defects = Math.max(0.01, f.defects - (f.maintenance > 70 ? 0.0005 : -0.001));
     }
   }
@@ -421,7 +420,7 @@ DT.engine.computeDailySales = function (s, campEff) {
     const trendBonus = s.market.trend === 'gaming' && p.category === 'console' ? 1.5 :
       s.market.trend === 'ai' && p.specs.performance > 60 ? 1.3 :
       s.market.trend === 'eco' && p.buildQuality !== 'q1' ? 1.15 : 1;
-    units *= trendBonus;
+    units *= trendBonus * s.market.appealMult;
     units *= 0.3;
     units = Math.max(0, units * DT.rng.range(0.8, 1.2));
     const sold = Math.min(p.inventory, Math.floor(units));
@@ -459,7 +458,6 @@ DT.engine.competitorTick = function (s) {
   const catIds = Object.keys(DT.DEVICE_CATEGORIES);
   for (const c of s.competitors) {
     c.techLevel += c.techSpeed * 0.004 * DT.rng.range(0.5, 1.5);
-    const sales = 0;
     let revenue = 0;
     for (const p of c.products) {
       const cat = DT.DEVICE_CATEGORIES[p.category];
@@ -680,6 +678,18 @@ DT.engine.tickDay = function (s) {
   const campEff = DT.engine.campaignEffects(s);
   s.marketingGlobal = (campEff.global || 0) * 0.06;
 
+  ['componentCostDays', 'demandDays', 'appealDays', 'trendDays'].forEach(k => {
+    if (s.market[k] > 0) {
+      s.market[k]--;
+      if (s.market[k] === 0) {
+        if (k === 'componentCostDays') s.market.componentCostMult = 1;
+        if (k === 'demandDays') s.market.demandMult = 1;
+        if (k === 'appealDays') s.market.appealMult = 1;
+        if (k === 'trendDays') s.market.trend = null;
+      }
+    }
+  });
+
   const rpDay = DT.engine.researchPointsPerDay(s);
   s.company.researchPoints += rpDay;
 
@@ -759,7 +769,7 @@ DT.engine.tickDay = function (s) {
     s.osProjects = s.osProjects.filter(x => x.id !== o.id);
     s.osVersions.push({
       id: o.id, name: o.name, version: o.version, quality: o.quality,
-      bugs: Math.round(o.bugs), releasedDay: s.time.dayCounter, updates: 0
+      bugs: Math.round(o.bugs), releasedDay: s.time.dayCounter, releasedLabel: DT.dateLabel(s.time), updates: 0
     });
     DT.logActivity(s, '💾', 'OS released: ' + o.name + ' ' + o.version + ' (quality ' + o.quality + ')');
     DT.addAlert(s, o.name + ' ' + o.version + ' released', 'good');
