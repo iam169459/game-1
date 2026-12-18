@@ -146,7 +146,8 @@
     { id: 'market', icon: '🌐', label: 'Market', group: 'Market' },
     { id: 'world', icon: '🗺️', label: 'World', group: 'Market' },
     { id: 'finance', icon: '💰', label: 'Finance', group: 'Company' },
-    { id: 'settings', icon: '⚙️', label: 'Settings', group: 'Company' }
+    { id: 'settings', icon: '⚙️', label: 'Settings', group: 'Company' },
+    { id: 'cloud', icon: '☁️', label: 'Cloud & Backups', group: 'Company' }
   ];
 
   UI.buildShell = function () {
@@ -175,6 +176,8 @@
     $('dt-money').textContent = fmtM(s.money);
     $('dt-money').className = 'dt-topbar-money' + (s.money < 0 ? ' dt-neg' : '');
     $('dt-rep').textContent = '⭐ ' + Math.round(s.reputation);
+    const cloudEl = $('dt-cloud');
+    if (cloudEl && window.DT_CLOUD) cloudEl.innerHTML = window.DT_CLOUD.pill();
     $('dt-sb-company').textContent = s.meta.companyName;
     $('dt-logo-icon').textContent = D.LOGOS[s.meta.logo] || s.meta.logo;
     const tier = E.companyTier();
@@ -236,6 +239,8 @@
       UI.donutChart('dt-chart-share', entries);
     } else if (UI.currentView === 'design') {
       UI.updateDesignPreview();
+    } else if (UI.currentView === 'cloud') {
+      if (window.DT_CLOUD) window.DT_CLOUD.afterRender();
     }
   };
 
@@ -1170,12 +1175,23 @@
   };
 
   // ---------- boot ----------
+  UI.views.cloud = function () {
+    if (window.DT_CLOUD) return window.DT_CLOUD.renderView();
+    return `<h3 class="dt-h3">☁️ Cloud &amp; Backups</h3><div class="dt-card"><p>Cloud module not loaded.</p></div>`;
+  };
+
   UI.init = function () {
     const theme = localStorage.getItem('dtc-theme');
     if (theme === 'light') document.body.classList.add('dt-light');
     E.on('notify', n => UI.toast(n.icon, n.text, n.kind));
     E.on('tick', () => UI.render(false));
     E.on('month', () => UI.render(true));
+    if (window.DT_CLOUD) {
+      E.on('time', () => window.DT_CLOUD.onSpeedChange());
+      E.on('saved', () => window.DT_CLOUD.onLocalSave());
+      window.DT_CLOUD.onState = () => { UI.buildShell(); UI.render(true); };
+      window.DT_CLOUD.init();
+    }
     const saved = E.listSaves().find(s => s.slot === 'auto' && s.exists);
     if (saved) {
       const r = E.loadFrom('auto');
