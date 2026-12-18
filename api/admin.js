@@ -8,8 +8,7 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return fail(res, 405, 'method', 'Use GET');
   const ctx = await verifyUser(req);
   if (!ctx) return fail(res, 401, 'unauthorized', 'Sign in first');
-  const rl = rateLimit(req, 'admin', 30, 60e3);
-  if (rl) return rl;
+  if (rateLimit(req, res, 'admin', 30, 60e3)) return;
   if (!isAdmin(ctx)) return fail(res, 403, 'forbidden', 'Admins only');
   try {
     const db = createDb();

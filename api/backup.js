@@ -30,8 +30,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     const ctx = await verifyUser(req);
     if (!ctx) return fail(res, 401, 'unauthorized', 'Sign in first');
-    const rl = rateLimit(req, 'backup', 60, 60e3);
-    if (rl) return rl;
+    if (rateLimit(req, res, 'backup', 60, 60e3)) return;
     const db = createDb();
     const rows = await db.select('backup_records', {
       user_id: `eq.${ctx.user.id}`,
@@ -46,8 +45,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return fail(res, 405, 'method', 'Use POST');
   const ctx = await verifyUser(req);
   if (!ctx) return fail(res, 401, 'unauthorized', 'Sign in first');
-  const rl = rateLimit(req, 'backup', 120, 60e3);
-  if (rl) return rl;
+  if (rateLimit(req, res, 'backup', 120, 60e3)) return;
 
   const db = createDb();
   let body = req.body;

@@ -250,10 +250,11 @@ console.log('== Phase 6: auth, cron & rate limiting ==');
   check('admin gate rejects everyone else', auth.isAdmin({ email: 'other@example.com' }) === false);
 }
 {
+  const fakeRes = () => { const r = { code: 0, body: '', statusCode(c) { r.code = c; return r; }, setHeader() {}, end(b) { r.body = b; } }; return r; };
   const req = () => ({ headers: { 'x-forwarded-for': '1.2.3.4' } });
   let blocked = null;
-  for (let i = 0; i < 6; i++) blocked = auth.rateLimit(req(), 'test-limiter', 5, 60e3);
-  check('rate limiter blocks after the limit', blocked && blocked.status === 429);
+  for (let i = 0; i < 6; i++) blocked = auth.rateLimit(req(), fakeRes(), 'test-limiter', 5, 60e3);
+  check('rate limiter blocks after the limit', blocked === true);
 }
 
 console.log('== Phase 4: api/sim wiring (user scoping) ==');

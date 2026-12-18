@@ -8,8 +8,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return fail(res, 405, 'method', 'Use POST');
   const ctx = await verifyUser(req);
   if (!ctx) return fail(res, 401, 'unauthorized', 'Sign in first');
-  const rl = rateLimit(req, 'account', 10, 60e3);
-  if (rl) return rl;
+  if (rateLimit(req, res, 'account', 10, 60e3)) return;
 
   const db = createDb();
   let body = req.body;

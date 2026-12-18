@@ -10,8 +10,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') return ok(res, { ok: true, service: 'dt-sim', now: new Date().toISOString() });
   if (req.method !== 'POST') return fail(res, 405, 'method', 'Use POST');
 
-  const rl = rateLimit(req, 'sim', 60, 60e3);
-  if (rl) return rl;
+  if (rateLimit(req, res, 'sim', 60, 60e3)) return;
 
   const nowMs = Date.now();
   const cron = isCron(req);
