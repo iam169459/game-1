@@ -1,8 +1,8 @@
 // GET /api/admin — monitoring stats (Phase 9). ADMIN_EMAILS only.
 // No private player data is returned — aggregate counters only.
 
-import {ok, fail, verifyUser, isAdmin, rateLimit} from './_lib/auth.js';
-import {createDb} from './_lib/db.js';
+import {ok, fail, verifyUser, isAdmin, rateLimit} from '../lib/dt/auth.js';
+import {createDb} from '../lib/dt/db.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return fail(res, 405, 'method', 'Use GET');

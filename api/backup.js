@@ -11,9 +11,9 @@
 //   { action: 'import', slot, state }                     (validate + upload a save file)
 // GET /api/backup?id=<uuid> — download a validated backup file (owner only).
 
-import {ok, fail, verifyUser, rateLimit} from './_lib/auth.js';
-import {createDb} from './_lib/db.js';
-import {absDayOf} from './_lib/simulate.js';
+import {ok, fail, verifyUser, rateLimit} from '../lib/dt/auth.js';
+import {createDb} from '../lib/dt/db.js';
+import {absDayOf} from '../lib/dt/simulate.js';
 
 // Save validation shared with the import path (Phase 3/5).
 function validateState(state) {

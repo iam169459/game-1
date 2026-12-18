@@ -2,9 +2,9 @@
 // Auth: cron secret (Vercel Cron / external scheduler) or user JWT (own companies only).
 // GET  /api/sim — health check.
 
-import {ok, fail, verifyUser, isCron, rateLimit} from './_lib/auth.js';
-import {createDb} from './_lib/db.js';
-import {createSimulator} from './_lib/simulate.js';
+import {ok, fail, verifyUser, isCron, rateLimit} from '../lib/dt/auth.js';
+import {createDb} from '../lib/dt/db.js';
+import {createSimulator} from '../lib/dt/simulate.js';
 
 export default async function handler(req, res) {
   if (req.method === 'GET') return ok(res, { ok: true, service: 'dt-sim', now: new Date().toISOString() });

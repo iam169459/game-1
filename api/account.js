@@ -1,8 +1,8 @@
 // POST /api/account — account management that needs the service key (Phase 2/7).
 // Auth: user JWT. Actions: export (own data), delete (removes auth user; cascades).
 
-import {ok, fail, verifyUser, rateLimit, SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY} from './_lib/auth.js';
-import {createDb} from './_lib/db.js';
+import {ok, fail, verifyUser, rateLimit, SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY} from '../lib/dt/auth.js';
+import {createDb} from '../lib/dt/db.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return fail(res, 405, 'method', 'Use POST');

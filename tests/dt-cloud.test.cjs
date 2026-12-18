@@ -88,13 +88,13 @@ function fakeDb() {
 
 (async () => {
 
-// api/_lib is ESM ("type": "module") → dynamic import from this CJS test.
-const simMod = await import('../api/_lib/simulate.js');
+// Shared libs are ESM ("type": "module") → dynamic import from this CJS test.
+const simMod = await import('../lib/dt/simulate.js');
 const { createSimulator, absDayOf, TICK_MS, MAX_DAYS_PER_RUN } = simMod;
 const { loadEngine } = simMod;
 const backupMod = await import('../api/backup.js');
 const { validateState } = backupMod;
-const auth = await import('../api/_lib/auth.js');
+const auth = await import('../lib/dt/auth.js');
 
 function makeCompany(db, { speed = 1, paused = false, lastSimAgoMs = 0 } = {}) {
   const sim = createSimulator({ db });
