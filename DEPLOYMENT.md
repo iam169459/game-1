@@ -30,18 +30,21 @@ Redeploy after adding variables.
 
 ## 3. Scheduled simulation (Vercel Cron)
 
-`vercel.json` defines:
-- `*/10 * * * *` → `POST/GET /api/sim` — advances all due companies (catch-up, capped at
-  120 game days per run; the remainder is processed on the next run or on load —
-  **no game time is ever lost**, and nothing is processed twice).
-- `0 3 * * *` → `/api/sim?mode=backup` — daily automatic backups + retention
-  (last 7 daily / 4 weekly / 3 monthly; weekly on Sundays, monthly on the 1st).
+`vercel.json` defines one Hobby-compatible cron:
+- `0 3 * * *` → `/api/sim?mode=backup` — advances all due companies **and** runs the
+  daily automatic backups + retention (last 7 daily / 4 weekly / 3 monthly; weekly on
+  Sundays, monthly on the 1st).
 
-> **Hobby-plan note:** Vercel Cron runs once per day on the Hobby plan. That is fine:
-> correctness does not depend on cron frequency (catch-up is lazy and idempotent) —
-> players simply see longer offline progress on return. For more frequent ticks, use
-> any external scheduler (e.g. cron-job.org / Upstash QStash) hitting
-> `POST /api/sim?key=<CRON_SECRET>` every 5–10 minutes, or upgrade to Pro.
+Simulation catch-up is lazy, capped at 120 game days per run, and the remainder is
+owed — never discarded — so **no game time is lost** and nothing is processed twice,
+no matter how rarely the cron fires.
+
+> **More frequent ticks:** Vercel's Hobby plan only allows cron jobs once per day.
+> On the Pro plan, add `{ "path": "/api/sim", "schedule": "*/10 * * * *" }` to
+> `crons` for near-real-time progression. On any plan you can use an external
+> scheduler (e.g. cron-job.org / Upstash QStash) hitting
+> `POST /api/sim?key=<CRON_SECRET>` every 5–10 minutes — the config above stays
+> correct either way.
 
 ## 4. How simulation correctness works
 
