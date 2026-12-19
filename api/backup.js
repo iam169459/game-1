@@ -17,10 +17,19 @@ import {absDayOf} from '../lib/dt/simulate.js';
 
 // Save validation shared with the import path (Phase 3/5).
 function validateState(state) {
-  if (!state || typeof state !== 'object') return 'Not a valid save (no object)';
-  if (!state.meta || typeof state.meta !== 'object') return 'Not a valid save (missing meta)';
-  if (!state.time || !state.time.year || !state.time.month || !state.time.day) return 'Not a valid save (missing time)';
-  if (typeof state.money !== 'number' || !isFinite(state.money)) return 'Not a valid save (bad money)';
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return 'Not a valid save (no object)';
+  if (!state.meta || typeof state.meta !== 'object' || Array.isArray(state.meta)) return 'Not a valid save (missing meta)';
+  if (!state.time || typeof state.time !== 'object') return 'Not a valid save (missing time)';
+  const { year, month, day } = state.time;
+  if (![year, month, day].every(Number.isInteger) || year < 1 || month < 1 || month > 12 || day < 1)
+    return 'Not a valid save (invalid calendar date)';
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (day > days[month - 1]) return 'Not a valid save (invalid calendar date)';
+  if (typeof state.money !== 'number' || !Number.isFinite(state.money)) return 'Not a valid save (bad money)';
+  let size;
+  try { size = JSON.stringify(state).length; } catch { return 'Not a valid save (cannot serialize)'; }
+  if (size > 5 * 1024 * 1024) return 'Save is too large (maximum 5 MB)';
   const SAVE_VERSION = 9;
   if ((state.meta.version || 0) > SAVE_VERSION) return `Save is from a newer game version (v${state.meta.version})`;
   return null;
@@ -90,10 +99,12 @@ export default async function handler(req, res) {
           name: `Auto — before restoring "${b.name}"`,
           state: c.state, size: JSON.stringify(c.state).length,
         });
-        await db.update('companies', {
+        const restoredAt = new Date().toISOString();
+        const changed = await db.update('companies', {
           state: b.state, version: c.version + 1, abs_day: absDayOf(b.state),
-          last_sim_at: new Date().toISOString(),
-        }, { id: `eq.${c.id}`, version: `eq.${c.version}` });
+          last_sim_at: restoredAt, updated_at: restoredAt, active_until: null,
+        }, { id: `eq.${c.id}`, user_id: `eq.${uid}`, version: `eq.${c.version}` });
+        if (!changed.length) return fail(res, 409, 'conflict', 'Company changed during restore. Refresh and try again.');
         return ok(res, { ok: true, restored: b.name });
       }
 
@@ -121,10 +132,12 @@ export default async function handler(req, res) {
             name: `Auto — before import to slot ${slot}`,
             state: c.state, size: JSON.stringify(c.state).length,
           });
-          await db.update('companies', {
+          const importedAt = new Date().toISOString();
+          const changed = await db.update('companies', {
             state: body.state, version: c.version + 1, abs_day: absDayOf(body.state),
-            last_sim_at: new Date().toISOString(),
-          }, { id: `eq.${c.id}`, version: `eq.${c.version}` });
+            last_sim_at: importedAt, updated_at: importedAt, active_until: null,
+          }, { id: `eq.${c.id}`, user_id: `eq.${uid}`, version: `eq.${c.version}` });
+          if (!changed.length) return fail(res, 409, 'conflict', 'Company changed during import. Refresh and try again.');
           return ok(res, { ok: true, companyId: c.id, replaced: true });
         }
         const name = (body.state.meta && body.state.meta.companyName) || body.state.companyName || `Slot ${slot}`;
