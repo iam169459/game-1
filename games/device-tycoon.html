@@ -4,236 +4,33 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <meta name="description" content="Device Tycoon — found a tech company, design devices, develop chips and operating systems, build factories, and conquer the global market." />
-  <meta name="theme-color" content="#0f1220" />
-  <title>Device Tycoon</title>
+  <meta name="description" content="Device Tycoon — design devices in 3D, develop technology, build factories, and grow a global technology company." />
+  <meta name="theme-color" content="#0b1020" />
+  <title>Device Tycoon · 3D Company Studio</title>
   <link rel="stylesheet" href="../style.css" />
-  <style>
-    :root {
-      --dt-bg: #0d1020;
-      --dt-panel: #171b31;
-      --dt-panel2: #1e2340;
-      --dt-border: rgba(255,255,255,0.09);
-      --dt-text: #eef0ff;
-      --dt-muted: #9aa0c3;
-      --dt-accent: #7c5cff;
-      --dt-accent2: #5c7cff;
-      --dt-ok: #69db7c;
-      --dt-bad: #ff6b6b;
-      --dt-warn: #ffd43b;
-      --dt-grid: #262b47;
-      --dt-shadow: 0 10px 30px rgba(0,0,0,0.35);
-    }
-    body.dt-light {
-      --dt-bg: #f2f4fb;
-      --dt-panel: #ffffff;
-      --dt-panel2: #eef0fa;
-      --dt-border: rgba(20,25,60,0.12);
-      --dt-text: #1c2140;
-      --dt-muted: #6a7194;
-      --dt-grid: #dfe3f2;
-      --dt-shadow: 0 10px 24px rgba(30,40,90,0.12);
-    }
-    html, body { height: 100%; }
-    body.dt-app {
-      display: block;
-      padding: 0;
-      background: var(--dt-bg);
-      color: var(--dt-text);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      transition: background 0.25s ease;
-    }
-    .dt-layout { display: flex; min-height: 100vh; }
-
-    /* Sidebar */
-    .dt-sidebar {
-      width: 220px; flex-shrink: 0; background: var(--dt-panel);
-      border-right: 1px solid var(--dt-border);
-      padding: 1rem 0.75rem; position: sticky; top: 0; height: 100vh; overflow-y: auto;
-    }
-    .dt-logo { display: flex; gap: 0.65rem; align-items: center; padding: 0.35rem 0.5rem 1rem; }
-    .dt-logo > span { font-size: 1.7rem; }
-    .dt-sb-tier { color: var(--dt-muted); font-size: 0.72rem; }
-    .dt-nav-group { margin-bottom: 0.9rem; }
-    .dt-nav-group-label { color: var(--dt-muted); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.09em; padding: 0.3rem 0.6rem; }
-    .dt-nav-btn {
-      display: flex; align-items: center; gap: 0.6rem; width: 100%;
-      background: none; border: none; color: var(--dt-text); font: inherit; font-size: 0.88rem;
-      padding: 0.5rem 0.65rem; border-radius: 8px; cursor: pointer; text-align: left;
-    }
-    .dt-nav-btn:hover { background: var(--dt-panel2); }
-    .dt-nav-btn.active { background: linear-gradient(135deg, var(--dt-accent), var(--dt-accent2)); color: #fff; }
-
-    /* Main + topbar */
-    .dt-main { flex: 1; min-width: 0; }
-    .dt-topbar {
-      position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
-      background: color-mix(in srgb, var(--dt-bg) 85%, transparent); backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--dt-border); padding: 0.65rem 1.25rem;
-    }
-    .dt-burger { display: none; background: none; border: 1px solid var(--dt-border); color: var(--dt-text); border-radius: 8px; padding: 0.35rem 0.6rem; cursor: pointer; font-size: 1rem; }
-    .dt-date { font-weight: 700; font-size: 0.95rem; min-width: 110px; }
-    .dt-topbar-money { font-weight: 800; font-size: 1.05rem; color: var(--dt-ok); }
-    .dt-topbar-money.dt-neg { color: var(--dt-bad); }
-    .dt-rep { color: var(--dt-muted); font-size: 0.9rem; }
-    .dt-spacer { flex: 1; }
-    .dt-speed { display: flex; gap: 0.3rem; }
-    .dt-cloud-pill { font-size: 0.75rem; color: var(--dt-muted); background: var(--dt-panel); border: 1px solid var(--dt-border); border-radius: 999px; padding: 0.2rem 0.7rem; }
-    .dt-cloud-btn { cursor: pointer; font-family: inherit; }
-    .dt-cloud-btn:hover { color: var(--dt-text); }
-    .dt-check { display: block; margin: 0.4rem 0; }
-    .dt-offline-card { margin: 0.5rem 0; }
-    .dt-brow { border-top: 1px solid var(--dt-border); padding-top: 0.5rem; margin-top: 0.5rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-    .dt-full { width: 100%; margin: 0.3rem 0; }
-    .dt-speed button {
-      background: var(--dt-panel); border: 1px solid var(--dt-border); color: var(--dt-muted);
-      border-radius: 8px; padding: 0.3rem 0.65rem; cursor: pointer; font-size: 0.85rem; font-weight: 700;
-    }
-    .dt-speed button.active { background: var(--dt-accent); color: #fff; border-color: var(--dt-accent); }
-    .dt-view { padding: 1.25rem; max-width: 1200px; margin: 0 auto; }
-    .dt-advisor { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.7rem 1.25rem 0; max-width: 1200px; margin: 0 auto; width: 100%; }
-    .dt-advisor:empty { display: none; }
-    .dt-adv-head { color: var(--dt-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; }
-    .dt-advisor-item {
-      display: flex; align-items: center; gap: 0.6rem;
-      background: var(--dt-panel); border: 1px solid var(--dt-border);
-      border-left: 3px solid var(--dt-accent);
-      border-radius: 10px; padding: 0.5rem 0.7rem; font-size: 0.86rem;
-    }
-    .dt-advisor-item.dt-adv-critical { border-left-color: var(--dt-bad); }
-    .dt-advisor-item.dt-adv-warn { border-left-color: var(--dt-warn); }
-    .dt-adv-icon { font-size: 1rem; }
-    .dt-adv-text { flex: 1; color: var(--dt-text); }
-    .dt-adv-go {
-      background: var(--dt-accent); color: #fff; border: none; border-radius: 7px;
-      padding: 0.28rem 0.65rem; font-size: 0.78rem; cursor: pointer; white-space: nowrap;
-    }
-    .dt-adv-go:hover { filter: brightness(1.1); }
-    .dt-adv-x { background: none; border: none; color: var(--dt-muted); cursor: pointer; font-size: 0.85rem; padding: 0.15rem; }
-    .dt-adv-x:hover { color: var(--dt-text); }
-
-    /* Cards & layout */
-    .dt-card { background: var(--dt-panel); border: 1px solid var(--dt-border); border-radius: 12px; padding: 0.9rem 1rem; margin-bottom: 0.75rem; box-shadow: var(--dt-shadow); }
-    .dt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
-    .dt-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; align-items: start; }
-    .dt-grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0.75rem; }
-    .dt-grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.75rem; }
-    .dt-h3 { margin: 1.1rem 0 0.55rem; font-size: 1rem; }
-    .dt-stat-label { color: var(--dt-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
-    .dt-stat-value { font-size: 1.45rem; font-weight: 800; margin: 0.15rem 0; }
-    .dt-stat-sub { color: var(--dt-muted); font-size: 0.78rem; }
-    .dt-muted { color: var(--dt-muted); }
-    .dt-small { font-size: 0.76rem; }
-    .dt-ok { color: var(--dt-ok); }
-    .dt-bad { color: var(--dt-bad); }
-    .dt-dim { opacity: 0.55; }
-    .dt-row { display: flex; gap: 0.7rem; align-items: center; justify-content: space-between; }
-    .dt-row-mini { display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; padding: 0.28rem 0; font-size: 0.85rem; }
-    .dt-row-mini div:first-child { flex: 0 0 42%; }
-    .dt-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-
-    /* Controls */
-    .dt-btn {
-      background: var(--dt-panel2); color: var(--dt-text); border: 1px solid var(--dt-border);
-      border-radius: 8px; padding: 0.42rem 0.8rem; font: inherit; font-size: 0.84rem; cursor: pointer;
-      transition: transform 0.08s ease, filter 0.15s ease;
-    }
-    .dt-btn:hover { filter: brightness(1.15); }
-    .dt-btn:active { transform: scale(0.97); }
-    .dt-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .dt-btn-primary { background: linear-gradient(135deg, var(--dt-accent), var(--dt-accent2)); border: none; color: #fff; font-weight: 700; }
-    .dt-btn-danger { background: var(--dt-bad); border: none; color: #fff; font-weight: 700; }
-    .dt-full { width: 100%; margin-top: 0.6rem; }
-    .dt-input, select.dt-input {
-      width: 100%; background: var(--dt-panel2); color: var(--dt-text); border: 1px solid var(--dt-border);
-      border-radius: 8px; padding: 0.45rem 0.6rem; font: inherit; font-size: 0.86rem; margin-bottom: 0.55rem;
-    }
-    .dt-label { display: block; color: var(--dt-muted); font-size: 0.76rem; margin: 0.45rem 0 0.25rem; }
-    .dt-range { width: 100%; accent-color: var(--dt-accent); margin-bottom: 0.4rem; }
-    .dt-check { display: inline-flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; margin: 0.15rem 0.8rem 0.15rem 0; }
-    .dt-checks { display: flex; flex-wrap: wrap; }
-    .dt-check-grid { display: flex; flex-wrap: wrap; gap: 0.1rem 0.4rem; margin-bottom: 0.4rem; }
-    .dt-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
-    .dt-tab { background: var(--dt-panel); border: 1px solid var(--dt-border); color: var(--dt-muted); border-radius: 999px; padding: 0.35rem 0.85rem; cursor: pointer; font: inherit; font-size: 0.82rem; }
-    .dt-tab.active { background: var(--dt-accent); color: #fff; border-color: var(--dt-accent); }
-
-    /* Tables */
-    .dt-table-wrap { overflow-x: auto; }
-    .dt-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    .dt-table th { text-align: left; color: var(--dt-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--dt-border); }
-    .dt-table td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--dt-border); vertical-align: middle; }
-    .dt-table-sm { font-size: 0.78rem; }
-    .dt-player-row { background: color-mix(in srgb, var(--dt-accent) 12%, transparent); }
-    .dt-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.3rem; }
-
-    /* Bars, specs, feed */
-    .dt-bar { flex: 1; height: 8px; border-radius: 5px; background: var(--dt-grid); overflow: hidden; min-width: 60px; }
-    .dt-bar > div { height: 100%; border-radius: 5px; transition: width 0.4s ease; }
-    .dt-specs { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin: 0.4rem 0; font-size: 0.8rem; color: var(--dt-muted); }
-    .dt-specs strong, .dt-specs-big strong { color: var(--dt-text); }
-    .dt-specs-big { font-size: 1rem; }
-    .dt-feed { max-height: 320px; overflow-y: auto; }
-    .dt-feed-item { display: flex; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid var(--dt-border); font-size: 0.84rem; }
-    .dt-feed-item time { color: var(--dt-muted); font-size: 0.7rem; }
-    .dt-design-head { display: flex; gap: 0.6rem; align-items: center; }
-    .dt-design-icon { font-size: 1.6rem; }
-    .dt-emp { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid var(--dt-border); align-items: center; }
-    .dt-emp-side { display: flex; flex-direction: column; gap: 0.3rem; width: 150px; }
-
-    /* Toasts */
-    .dt-toasts { position: fixed; bottom: 1rem; right: 1rem; z-index: 100; display: flex; flex-direction: column; gap: 0.5rem; max-width: 340px; }
-    .dt-toast { display: flex; gap: 0.6rem; align-items: center; background: var(--dt-panel); color: var(--dt-text); border: 1px solid var(--dt-border); border-left: 3px solid var(--dt-accent); border-radius: 10px; padding: 0.6rem 0.85rem; font-size: 0.85rem; box-shadow: var(--dt-shadow); animation: dt-in 0.25s ease; }
-    .dt-toast-success { border-left-color: var(--dt-ok); }
-    .dt-toast-warn { border-left-color: var(--dt-warn); }
-    .dt-toast.dt-out { opacity: 0; transform: translateX(20px); transition: all 0.3s ease; }
-    @keyframes dt-in { from { opacity: 0; transform: translateY(10px); } }
-
-    /* Modal */
-    .dt-modal-wrap { position: fixed; inset: 0; background: rgba(8,10,22,0.7); display: flex; align-items: center; justify-content: center; z-index: 90; padding: 1rem; }
-    .dt-modal { background: var(--dt-panel); border: 1px solid var(--dt-border); border-radius: 14px; width: min(560px, 100%); max-height: 88vh; overflow-y: auto; box-shadow: var(--dt-shadow); animation: dt-in 0.2s ease; }
-    .dt-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 0.9rem 1.1rem 0.4rem; }
-    .dt-modal-head h3 { font-size: 1.05rem; }
-    .dt-modal-x { background: none; border: none; color: var(--dt-muted); font-size: 1rem; cursor: pointer; }
-    .dt-modal-body { padding: 0.4rem 1.1rem; }
-    .dt-modal-foot { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.6rem 1.1rem 1rem; }
-    .dt-logo-grid { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0 0.6rem; }
-    .dt-logo-opt { background: var(--dt-panel2); border: 1px solid var(--dt-border); color: var(--dt-text); border-radius: 10px; padding: 0.45rem 0.7rem; font-size: 1.15rem; cursor: pointer; }
-    .dt-logo-opt.active { border-color: var(--dt-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dt-accent) 40%, transparent); }
-    .dt-logo-opt .dt-small { font-size: 0.66rem; }
-    .dt-event { border-left: 3px solid var(--dt-warn); }
-
-    /* Responsive */
-    @media (max-width: 900px) {
-      .dt-sidebar { position: fixed; left: -240px; z-index: 50; transition: left 0.25s ease; }
-      .dt-sidebar.open { left: 0; box-shadow: var(--dt-shadow); }
-      .dt-burger { display: block; }
-      .dt-cols { grid-template-columns: 1fr; }
-      .dt-view { padding: 0.9rem; }
-      .dt-advisor { padding: 0.5rem 0.9rem 0; }
-      .dt-adv-text { font-size: 0.8rem; }
-      .dt-emp-side { width: 110px; }
-    }
-  </style>
+  <link rel="stylesheet" href="dt/studio.css" />
 </head>
 <body class="dt-app">
   <div class="dt-layout">
-    <aside class="dt-sidebar" id="dt-sidebar"></aside>
+    <aside class="dt-sidebar" id="dt-sidebar" aria-label="Company navigation"></aside>
+    <div class="dt-sidebar-scrim" id="dt-sidebar-scrim" onclick="DT_UI.toggleSidebar()"></div>
     <main class="dt-main">
-      <div class="dt-topbar">
-        <button class="dt-burger" onclick="document.getElementById('dt-sidebar').classList.toggle('open')">☰</button>
+      <header class="dt-topbar">
+        <button class="dt-burger" onclick="DT_UI.toggleSidebar()" aria-label="Toggle navigation">☰</button>
+        <div class="dt-topbar-company"><span class="dt-topbar-kicker">COMPANY OS</span><strong id="dt-topbar-company">Device Tycoon</strong></div>
         <span class="dt-date" id="dt-date">—</span>
         <span class="dt-topbar-money" id="dt-money">$0</span>
         <span class="dt-rep" id="dt-rep">⭐ —</span>
         <span class="dt-spacer"></span>
         <span id="dt-cloud"></span>
-        <a href="../index.html" style="color:var(--dt-muted);font-size:0.85rem;text-decoration:none;">← Arcade</a>
-        <div class="dt-speed">
-          <button data-speed="0" onclick="DT_ENGINE.setSpeed(0)" title="Pause">⏸</button>
+        <a class="dt-arcade-link" href="../index.html">← Arcade</a>
+        <div class="dt-speed" aria-label="Simulation speed">
+          <button data-speed="0" onclick="DT_ENGINE.setSpeed(0)" title="Pause">Ⅱ</button>
           <button data-speed="1" onclick="DT_ENGINE.setSpeed(1)" title="Normal speed">1×</button>
           <button data-speed="2" onclick="DT_ENGINE.setSpeed(2)" title="Fast">2×</button>
           <button data-speed="4" onclick="DT_ENGINE.setSpeed(4)" title="Very fast">4×</button>
         </div>
-      </div>
+      </header>
       <div class="dt-advisor" id="dt-advisor" aria-live="polite"></div>
       <div class="dt-view" id="dt-view"></div>
     </main>
@@ -243,6 +40,7 @@
   <script src="/api/config"></script>
   <script src="dt/data.js"></script>
   <script src="dt/engine.js"></script>
+  <script src="dt/viewer.js"></script>
   <script src="dt/ui.js"></script>
   <script src="dt/supabase-client.js"></script>
   <script src="dt/cloud.js"></script>

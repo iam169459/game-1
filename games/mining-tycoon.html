@@ -142,17 +142,32 @@ const crews = [
 
 let state;
 function freshState() {
-  return {money: 0, ore: 0, dug: 0, picks: {}, crews: {}};
+  return {money: 0, ore: 0, dug: 0, picks: {}, crews: {}, lastSaved: Date.now()};
 }
 
 function load() {
+  let loaded = {};
   try {
     const raw = localStorage.getItem('mining-tycoon');
-    state = raw ? {...freshState(), ...JSON.parse(raw)} : freshState();
-  } catch (e) { state = freshState(); }
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') loaded = parsed;
+    }
+  } catch (e) { loaded = {}; }
+  state = {...freshState(), ...loaded, picks: {...(loaded.picks || {})}, crews: {...(loaded.crews || {})}};
+  const now = Date.now();
+  const elapsed = Math.max(0, Math.min(8 * 3600, (now - (Number(state.lastSaved) || now)) / 1000));
+  const offlineOre = orePerSec() * elapsed;
+  if (offlineOre > 0) {
+    state.ore += offlineOre;
+    state.dug += offlineOre;
+  }
+  state.lastSaved = now;
+  save();
 }
 
 function save() {
+  state.lastSaved = Date.now();
   localStorage.setItem('mining-tycoon', JSON.stringify(state));
 }
 
@@ -256,7 +271,7 @@ mineBtn.addEventListener('click', e => {
 
 sellBtn.addEventListener('click', e => {
   const value = state.ore * orePrice();
-  if (value < 1) return;
+  if (state.ore <= 0) return;
   state.money += value;
   pop('Sold for ' + fmtMoney(value), e.clientX, e.clientY);
   state.ore = 0;

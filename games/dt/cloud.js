@@ -24,9 +24,12 @@
   };
 
   function absDayOf(state) {
-    const cum = [0];
-    for (let i = 0; i < 11; i++) cum.push(cum[i] + [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30][i]);
-    return (state.time.year * 365) + cum[state.time.month - 1] + (state.time.day - 1);
+    return window.DT_DATA.absoluteDay(state.time.year, state.time.month, state.time.day);
+  }
+
+  function rowDay(row) {
+    if (!row || !row.state || !row.state.time) return Number(row && row.abs_day) || 0;
+    return absDayOf(row.state);
   }
 
   const C = {
@@ -89,7 +92,7 @@
     if (!rows.length) return;
     if (rows.length === 1) return adoptRow(rows[0]);
     modal('☁️ Choose a company', `<p class="dt-muted">Your account has several companies. Which one do you want to play now?</p>` +
-      rows.map(r => `<button class="dt-btn dt-full" onclick="DT_CLOUD._pickCompany('${r.id}')">${esc(r.name)} — Slot ${r.slot} (day ${r.abs_day + 1}, ${ago(r.updated_at)})</button>`).join(''), []);
+      rows.map(r => `<button class="dt-btn dt-full" onclick="DT_CLOUD._pickCompany('${r.id}')">${esc(r.name)} — Slot ${r.slot} (day ${rowDay(r) + 1}, ${ago(r.updated_at)})</button>`).join(''), []);
   }
   C._pickCompany = async function (id) {
     closeModal();
@@ -105,10 +108,12 @@
       const migrated = E.migrate(row.state);
       if (!migrated) throw new Error('Cloud save incompatible');
       E.state = migrated;
+      row.state = migrated;
+      row.abs_day = absDayOf(migrated);
       E.setSpeed(row.paused ? 0 : (row.speed || 1));
       C.row = row;
       C.status.lastSim = row.last_sim_at;
-      if (!silent) toast('☁️', `Loaded "${row.name}" from the cloud (day ${row.abs_day + 1})`, 'success');
+      if (!silent) toast('☁️', `Loaded "${row.name}" from the cloud (day ${rowDay(row) + 1})`, 'success');
       if (C.onState) C.onState();
     } finally { C._booting = false; }
   }
@@ -121,7 +126,7 @@
     if (!E.state) return;
     const state = JSON.parse(JSON.stringify(E.state));
     state.meta = state.meta || {};
-    state.meta.version = 7; state.meta.savedAt = Date.now();
+    state.meta.version = window.DT_DATA.SAVE_VERSION; state.meta.savedAt = Date.now();
     const slot = 1;
     const name = (state.meta.companyName || 'My Company').slice(0, 60);
     const created = await supa.rest('companies', {
@@ -155,7 +160,7 @@
       if (!raw) { failN++; continue; }
       let state;
       try { state = JSON.parse(raw); } catch { failN++; continue; }
-      if (!state || !state.meta || !state.time || typeof state.money !== 'number' || (state.meta.version || 0) > 7) { failN++; continue; }
+      if (!state || !state.meta || !state.time || typeof state.money !== 'number' || (state.meta.version || 0) > window.DT_DATA.SAVE_VERSION) { failN++; continue; }
       const useSlot = slot === 'auto' ? 1 : Number(slot);
       try {
         const name = (state.meta.companyName || 'Slot ' + useSlot).slice(0, 60);
@@ -187,7 +192,7 @@
     const E = window.DT_ENGINE;
     const state = JSON.parse(JSON.stringify(E.state));
     state.meta = state.meta || {};
-    state.meta.version = 7; state.meta.savedAt = Date.now();
+    state.meta.version = window.DT_DATA.SAVE_VERSION; state.meta.savedAt = Date.now();
     C.status.syncing = true; C.emitChange();
     try {
       const updated = await supa.rest('companies', {
@@ -207,11 +212,12 @@
   };
 
   async function handleConflict(remote, localState) {
-    if (remote.abs_day >= absDayOf(localState)) {
+    const remoteDay = rowDay(remote);
+    if (remoteDay >= absDayOf(localState)) {
       modal('⚠️ Save conflict', `
         <p>This company was updated from another device or by the background simulation
         while your browser had an older copy.</p>
-        <p class="dt-muted dt-small">Cloud copy: <strong>day ${remote.abs_day + 1}</strong> (${ago(remote.updated_at)}) ·
+        <p class="dt-muted dt-small">Cloud copy: <strong>day ${remoteDay + 1}</strong> (${ago(remote.updated_at)}) ·
         Your copy: <strong>day ${absDayOf(localState) + 1}</strong></p>`,
         [
           { label: 'Load cloud version', primary: true, onClick: async () => { closeModal(); await adoptRow(remote); } },
@@ -428,7 +434,7 @@
     catch { return toast('⚠️', 'Not a valid save file (bad JSON)', 'warn'); }
     if (!state || !state.meta || !state.time || typeof state.money !== 'number')
       return toast('⚠️', 'Not a valid Device Tycoon save', 'warn');
-    if ((state.meta.version || 0) > 7) return toast('⚠️', 'Save is from a newer game version', 'warn');
+    if ((state.meta.version || 0) > window.DT_DATA.SAVE_VERSION) return toast('⚠️', 'Save is from a newer game version', 'warn');
     const slot = C.row ? C.row.slot : 1;
     const r = await api('/api/backup', { action: 'import', slot, state });
     if (r.ok) {

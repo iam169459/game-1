@@ -4,52 +4,61 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <meta name="description" content="Game Arcade — play Snake, Tetris, 2048, Breakout and tycoon games in your browser" />
-  <meta name="theme-color" content="#0f1220" />
-  <title>Game Arcade</title>
+  <meta name="description" content="Game Arcade — play classic browser games and build a global technology company in the interactive 3D Device Tycoon studio." />
+  <meta name="theme-color" content="#0b1020" />
+  <title>Game Arcade · Play & Build</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
-  <header class="hero">
-    <h1>🎮 Game Arcade</h1>
-    <p>Pick a game and play — everything runs right in your browser.</p>
+<body class="arcade-page">
+  <header class="site-nav">
+    <a class="brand" href="index.html"><span class="brand-mark">G</span><span>Game<span class="brand-accent">Arcade</span></span></a>
+    <nav class="site-links" aria-label="Main navigation"><a href="#games">Games</a><a href="#studio">3D Studio</a><a href="#about">About</a></nav>
+    <a class="nav-cta" href="games/device-tycoon.html">Open studio <span>↗</span></a>
   </header>
 
-  <main class="grid">
-    <a class="card" href="games/snake.html">
-      <span class="icon">🐍</span>
-      <h2>Snake</h2>
-      <p>Eat the food, grow long, don't bite yourself. Arrow keys or swipe.</p>
-    </a>
-    <a class="card" href="games/tetris.html">
-      <span class="icon">🧱</span>
-      <h2>Tetris</h2>
-      <p>Stack the falling blocks and clear lines. Arrows to move, up to rotate.</p>
-    </a>
-    <a class="card" href="games/2048.html">
-      <span class="icon">🔢</span>
-      <h2>2048</h2>
-      <p>Slide and merge tiles to reach 2048. Arrow keys or swipe.</p>
-    </a>
-    <a class="card" href="games/breakout.html">
-      <span class="icon">🕹️</span>
-      <h2>Breakout</h2>
-      <p>Bounce the ball, smash every brick. Mouse or arrow keys.</p>
-    </a>
-    <a class="card" href="games/device-tycoon.html">
-      <span class="icon">📱</span>
-      <h2>Device Tycoon</h2>
-      <p>Run a tech empire: design devices, build chips & OSes, run factories, and beat rivals worldwide.</p>
-    </a>
-    <a class="card" href="games/mining-tycoon.html">
-      <span class="icon">⛏️</span>
-      <h2>Mining Tycoon</h2>
-      <p>Dig for ore, hire crews, and descend from dirt to the Void Rift.</p>
-    </a>
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="hero-kicker"><span class="live-dot"></span> YOUR NEXT OBSESSION STARTS HERE</div>
+        <h1>Play bold.<br /><span>Build bigger.</span></h1>
+        <p>Classic arcade challenges meet a full 3D company simulation. Design the future, run the business, and make your mark.</p>
+        <div class="hero-actions"><a class="button primary" href="#games">Explore games <span>→</span></a><a class="button secondary" href="games/device-tycoon.html">Launch Device Tycoon</a></div>
+        <div class="hero-meta"><span>✓ No installs</span><span>✓ Free to play</span><span>✓ Save & sync</span></div>
+      </div>
+      <div class="hero-visual">
+        <div class="visual-topbar"><span><i></i><i></i><i></i></span><strong>DEVICE TYCOON / 3D STUDIO</strong><span class="visual-badge">LIVE</span></div>
+        <canvas id="hero-3d" class="hero-3d" aria-label="Interactive 3D smartphone preview"></canvas>
+        <div class="visual-caption"><div><span class="visual-eyebrow">PRODUCT PREVIEW</span><strong>Nova X1 · Ocean Blue</strong></div><span class="visual-chip">DRAG TO ORBIT</span></div>
+      </div>
+    </section>
+
+    <section class="games-section" id="games">
+      <div class="section-heading"><div><div class="section-kicker">THE ARCADE</div><h2>Pick your next challenge</h2><p>Fast rounds, high scores, and new ways to build.</p></div><span class="section-count">06 GAMES</span></div>
+      <div class="grid">
+        <a class="card" href="games/snake.html"><div class="card-top"><span class="icon">🐍</span><span class="card-tag">ARCADE</span></div><h2>Snake</h2><p>Eat, grow, and don't bite yourself. Arrow keys or swipe.</p><span class="card-link">Play now <b>→</b></span></a>
+        <a class="card" href="games/tetris.html"><div class="card-top"><span class="icon">🧱</span><span class="card-tag">PUZZLE</span></div><h2>Tetris</h2><p>Stack the falling blocks and clear lines. Up to rotate.</p><span class="card-link">Play now <b>→</b></span></a>
+        <a class="card" href="games/2048.html"><div class="card-top"><span class="icon">🔢</span><span class="card-tag">PUZZLE</span></div><h2>2048</h2><p>Slide and merge tiles to reach the elusive 2048.</p><span class="card-link">Play now <b>→</b></span></a>
+        <a class="card" href="games/breakout.html"><div class="card-top"><span class="icon">🕹️</span><span class="card-tag">ARCADE</span></div><h2>Breakout</h2><p>Bounce the ball, smash every brick, chase a high score.</p><span class="card-link">Play now <b>→</b></span></a>
+        <a class="card featured" href="games/device-tycoon.html"><div class="card-top"><span class="icon">📱</span><span class="card-tag card-tag-accent">3D SIMULATION</span></div><h2>Device Tycoon</h2><p>Design devices in 3D, develop chips and OSes, run factories, and conquer the global market.</p><span class="card-link">Open company studio <b>→</b></span></a>
+        <a class="card" href="games/mining-tycoon.html"><div class="card-top"><span class="icon">⛏️</span><span class="card-tag">IDLE</span></div><h2>Mining Tycoon</h2><p>Dig for ore, hire crews, automate, and descend to the Void Rift.</p><span class="card-link">Start mining <b>→</b></span></a>
+      </div>
+    </section>
+
+    <section class="feature-band" id="studio">
+      <div class="feature-band-copy"><div class="section-kicker">BEYOND THE ARCADE</div><h2>A company simulator<br />with a studio in 3D.</h2><p>Device Tycoon is more than a game. Configure components, preview products in an interactive 3D viewer, manage people, and grow a global brand.</p><a class="button primary" href="games/device-tycoon.html">Build your company <span>→</span></a></div>
+      <div class="feature-points"><div><span>01</span><strong>Design without limits</strong><p>Eight device categories, custom chips, operating systems, colors, and materials.</p></div><div><span>02</span><strong>Run the whole business</strong><p>Factories, employees, research, marketing, finance, and international expansion.</p></div><div><span>03</span><strong>Your save, anywhere</strong><p>Local saves, portable JSON backups, cloud sync, and automatic recovery points.</p></div></div>
+    </section>
+
+    <section class="about-strip" id="about"><span class="about-icon">✦</span><div><strong>One arcade. Endless ways to play.</strong><p>Static, fast, and built to run right in your browser.</p></div><a href="games/device-tycoon.html">Explore the studio ↗</a></section>
   </main>
 
-  <footer>
-    <p>Static site · no build step · deploys anywhere</p>
-  </footer>
+  <footer class="site-footer"><a class="brand" href="index.html"><span class="brand-mark">G</span><span>Game<span class="brand-accent">Arcade</span></span></a><p>Static site · no build step · deploys anywhere</p><span>Made for players & builders.</span></footer>
+  <script src="games/dt/viewer.js"></script>
+  <script>
+    if (window.DT_VIEWER) {
+      const heroViewer = window.DT_VIEWER.mount(document.getElementById('hero-3d'), { type: 'smartphone', colors: ['Ocean Blue'], appearance: 'futuristic' });
+      window.addEventListener('pagehide', () => { if (heroViewer) heroViewer.destroy(); });
+    }
+  </script>
 </body>
 </html>
