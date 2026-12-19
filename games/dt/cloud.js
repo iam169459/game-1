@@ -298,6 +298,12 @@
 
   // ================= auth (Phase 2 & 7) =================
   const username = () => (C.user && C.user.user_metadata && C.user.user_metadata.username) || (C.user && C.user.email || '').split('@')[0] || 'Player';
+  const authMessage = (text) => {
+    const el = $('dt-auth-msg');
+    if (el) el.textContent = text;
+    else toast('⚠️', text, 'warn');
+  };
+  const confirmationError = (error) => !!(error && ((error.data && error.data.error_code === 'email_not_confirmed') || /confirm/i.test(error.message || '')));
 
   C.showAuthModal = function () {
     modal('☁️ Cloud account', `
@@ -309,34 +315,56 @@
       </div>`, [
       { label: 'Sign in', primary: true, onClick: doLogin },
       { label: 'Create account', onClick: doSignup },
+      { label: 'Resend confirmation', onClick: doResend },
       { label: 'Forgot password', onClick: doReset },
     ]);
   };
 
   async function doLogin() {
     const email = $('dt-auth-email').value.trim(), pass = $('dt-auth-pass').value;
-    $('dt-auth-msg').textContent = 'Signing in…';
+    if (!email || !pass) return authMessage('Enter your email and password.');
+    authMessage('Signing in…');
     try {
       await supa.login(email, pass);
+      if (!supa.session || !supa.session.user) throw new Error('Sign-in response was incomplete');
       C.user = supa.session.user;
       closeModal(); toast('☁️', 'Signed in as ' + username(), 'success');
-      await afterLogin(); if (C.onState) C.onState();
-    } catch (e) { $('dt-auth-msg').textContent = '⚠️ ' + e.message; }
+      await afterLogin();
+      if (C.onState) C.onState();
+    } catch (e) {
+      authMessage('⚠️ ' + e.message + (confirmationError(e) ? ' Use Resend confirmation to get a new link.' : ''));
+    }
   }
   async function doSignup() {
     const email = $('dt-auth-email').value.trim(), pass = $('dt-auth-pass').value, uname = $('dt-auth-user').value.trim();
-    $('dt-auth-msg').textContent = 'Creating account…';
+    if (!email || !pass) return authMessage('Enter your email and password.');
+    authMessage('Creating account…');
     try {
       await supa.signup(email, pass, uname || email.split('@')[0]);
-      if (supa.session) { C.user = supa.session.user; closeModal(); toast('✉️', 'Account created — check your inbox to verify your email.', 'success'); await afterLogin(); if (C.onState) C.onState(); }
-      else { $('dt-auth-msg').textContent = '✉️ Check your inbox to confirm your email, then sign in.'; }
-    } catch (e) { $('dt-auth-msg').textContent = '⚠️ ' + e.message; }
+      if (supa.session && supa.session.user) {
+        C.user = supa.session.user;
+        closeModal(); toast('☁️', 'Account created and signed in', 'success');
+        await afterLogin();
+        if (C.onState) C.onState();
+      } else {
+        authMessage('✉️ Check your inbox to confirm your email, then sign in. If it does not arrive, use Resend confirmation.');
+      }
+    } catch (e) { authMessage('⚠️ ' + e.message); }
+  }
+  async function doResend() {
+    const email = $('dt-auth-email').value.trim();
+    if (!email) return authMessage('Enter your email first.');
+    authMessage('Sending confirmation email…');
+    try {
+      await supa.resendConfirmation(email);
+      authMessage('✉️ Confirmation email sent. Check your inbox and spam folder.');
+    } catch (e) { authMessage('⚠️ ' + e.message); }
   }
   async function doReset() {
     const email = $('dt-auth-email').value.trim();
-    if (!email) { $('dt-auth-msg').textContent = 'Enter your email first.'; return; }
-    try { await supa.resetPassword(email); $('dt-auth-msg').textContent = '✉️ Password recovery email sent.'; }
-    catch (e) { $('dt-auth-msg').textContent = '⚠️ ' + e.message; }
+    if (!email) return authMessage('Enter your email first.');
+    try { await supa.resetPassword(email); authMessage('✉️ Password recovery email sent.'); }
+    catch (e) { authMessage('⚠️ ' + e.message); }
   }
 
   C.logout = async function () {

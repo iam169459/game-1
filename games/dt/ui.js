@@ -135,6 +135,7 @@
   // ---------- topbar / nav ----------
   const NAV = [
     { id: 'dashboard', icon: '📊', label: 'Dashboard', group: 'Company' },
+    { id: 'achievements', icon: '🏆', label: 'Achievements', group: 'Company' },
     { id: 'products', icon: '📦', label: 'Products', group: 'Company' },
     { id: 'design', icon: '✏️', label: 'Design Studio', group: 'Create' },
     { id: 'chips', icon: '💾', label: 'Chip Lab', group: 'Create' },
@@ -144,6 +145,7 @@
     { id: 'employees', icon: '👥', label: 'Employees', group: 'Operations' },
     { id: 'marketing', icon: '📣', label: 'Marketing', group: 'Market' },
     { id: 'market', icon: '🌐', label: 'Market', group: 'Market' },
+    { id: 'community', icon: '🤝', label: 'Community', group: 'Market' },
     { id: 'world', icon: '🗺️', label: 'World', group: 'Market' },
     { id: 'finance', icon: '💰', label: 'Finance', group: 'Company' },
     { id: 'settings', icon: '⚙️', label: 'Settings', group: 'Company' },
@@ -196,7 +198,11 @@
     $('dt-logo-icon').textContent = D.LOGOS[s.meta.logo] || s.meta.logo;
     const tier = E.companyTier();
     $('dt-sb-tier').textContent = tier.icon + ' ' + tier.name;
-    document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('active', Number(b.dataset.speed) === (s.time.paused ? 0 : s.time.speed)));
+    document.querySelectorAll('[data-speed]').forEach(b => {
+      const active = Number(b.dataset.speed) === (s.time.paused ? 0 : s.time.speed);
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
   };
 
   UI.destroyViewer = function (name) {
@@ -215,7 +221,7 @@
     if (!window.DT_VIEWER) return null;
     const canvas = $(canvasId);
     if (!canvas) return null;
-    const controller = window.DT_VIEWER.mount(canvas, design, { autoRotate: true });
+    const controller = window.DT_VIEWER.mount(canvas, design, { autoRotate: !document.body.classList.contains('dt-reduced-motion'), reducedMotion: document.body.classList.contains('dt-reduced-motion') });
     if (name) UI[name] = controller;
     return controller;
   };
@@ -246,6 +252,7 @@
     const view = UI.views[UI.currentView] || UI.views.dashboard;
     const meta = {
       dashboard: ['Company overview', 'Your business at a glance'],
+      achievements: ['Achievements', 'Badges, milestones and company progression'],
       products: ['Product portfolio', 'Launch, price and manage every device'],
       design: ['3D Design Studio', 'Configure components and preview your product in 3D'],
       chips: ['Chip Lab', 'Design custom processors and graphics'],
@@ -255,6 +262,7 @@
       employees: ['People', 'Build your team and develop your people'],
       marketing: ['Marketing', 'Campaigns and regional brand strength'],
       market: ['Market intelligence', 'Competitors, share and market events'],
+      community: ['Community', 'Seasons, design challenges and friend leaderboards'],
       world: ['Global expansion', 'New regions, factories and brand presence'],
       finance: ['Finance', 'Cash flow, profitability and debt'],
       settings: ['Settings', 'Company identity, appearance and save data'],
@@ -312,6 +320,8 @@
       if (window.DT_CLOUD) window.DT_CLOUD.afterRender();
     } else if (UI.currentView === 'factories') {
       if (window.DT_3D) UI.mountFactoryFloors();
+    } else if (UI.currentView === 'community' && window.DT_COMMUNITY) {
+      window.DT_COMMUNITY.afterRender();
     }
   };
 
@@ -567,7 +577,7 @@
   };
 
   // ---------- design studio (Phase 2/STEP 3) ----------
-  UI.designState = { type: 'smartphone', parts: {}, appearance: 'classic', colors: ['Midnight Black'], segment: 'mid', budget: 60000 };
+  UI.designState = { type: 'smartphone', parts: {}, appearance: 'classic', colors: ['Midnight Black'], segment: 'mid', budget: 60000, generation: 1 };
   UI.views.design = function () {
     if (!UI.designState.parts || UI.designState._type !== UI.designState.type) {
       UI.resetDesignParts();
@@ -604,7 +614,7 @@
             <label class="dt-label">Type</label><select class="dt-input" onchange="DT_UI.designType(this.value)">${typeSel}</select>
             <label class="dt-label">Product name</label><input id="dt-design-name" class="dt-input" placeholder="e.g. Nova X1" maxlength="28">
             <label class="dt-label">Model name</label><input id="dt-design-model" class="dt-input" placeholder="e.g. NX-100" maxlength="20">
-            <label class="dt-label">Generation</label><input id="dt-design-gen" class="dt-input" type="number" min="1" max="99" value="1">
+            <label class="dt-label">Generation</label><input id="dt-design-gen" class="dt-input" type="number" min="1" max="99" value="${UI.designState.generation}" oninput="DT_UI.designState.generation=+this.value; DT_UI.updateDesignPreview()">
             <label class="dt-label">Target segment</label><select id="dt-design-segment" class="dt-input" onchange="DT_UI.designState.segment=this.value; DT_UI.updateDesignPreview()">${segOpts}</select>
           </div>
           ${sectionTitle('2 · Pick components')}
@@ -665,7 +675,8 @@
     return {
       appearance: UI.designState.appearance,
       colors: UI.designState.colors,
-      segment: UI.designState.segment
+      segment: UI.designState.segment,
+      generation: UI.designState.generation
     };
   };
 
@@ -701,6 +712,7 @@
         <span>🛡️ Quality <strong>${stats.quality}</strong></span>
         <span>✨ Appeal <strong>${stats.appeal}</strong></span>
         <span>💎 Value <strong>${value}</strong></span>
+        ${stats.generationBonus ? `<span>🧬 Gen ${UI.designState.generation} legacy <strong>+${stats.generationBonus}</strong></span>` : ''}
       </div>
       <div class="dt-specs">
         <span>🧾 Unit cost <strong>${fmtM(cost || 0)}</strong></span>
@@ -724,7 +736,9 @@
     const s = E.state;
     const name = ($('dt-design-name').value || '').trim() || (D.DEVICE_TYPES[UI.designState.type].name + ' ' + (s.designs.length + 1));
     const model = ($('dt-design-model').value || '').trim();
-    const generation = Number(($('dt-design-gen') && $('dt-design-gen').value) || 1);
+    const generationInput = $('dt-design-gen');
+    const generation = Number((generationInput && generationInput.value) || UI.designState.generation || 1);
+    UI.designState.generation = generation;
     const segSel = $('dt-design-segment');
     if (segSel) UI.designState.segment = segSel.value;
     const { stats } = UI.designStats();
@@ -1273,8 +1287,16 @@
             <button class="dt-btn" onclick="DT_UI.renameCompany()">Rename</button>
             <label class="dt-label">Logo</label><div class="dt-logo-grid">${logos}</div>
           </div>
-          ${sectionTitle('Appearance')}
-          <div class="dt-card dt-row"><div><strong>Interface theme</strong><div class="dt-muted dt-small">Switch between dark and light workspaces</div></div><button class="dt-btn" onclick="DT_UI.toggleTheme()" id="dt-theme-btn">☀️ / 🌙 Toggle</button></div>
+          ${sectionTitle('Appearance & accessibility')}
+          <div class="dt-card">
+            <div class="dt-row"><div><strong>Interface theme</strong><div class="dt-muted dt-small">Switch between dark and light workspaces</div></div><button class="dt-btn" onclick="DT_UI.toggleTheme()" id="dt-theme-btn">☀️ / 🌙 Toggle</button></div>
+            <div class="dt-settings-actions dt-accessibility-controls">
+              <button class="dt-btn" onclick="DT_ACCESSIBILITY.toggle('reducedMotion')" data-accessibility-label="reducedMotion">Reduced motion</button>
+              <button class="dt-btn" onclick="DT_ACCESSIBILITY.toggle('highContrast')" data-accessibility-label="highContrast">High contrast</button>
+              <button class="dt-btn" onclick="DT_ONBOARDING.start(true)">Replay onboarding</button>
+            </div>
+            <p class="dt-muted dt-small">Keyboard shortcuts: Alt+Shift+M toggles reduced motion; Alt+Shift+C toggles high contrast. 3D previews support arrow keys, +/− zoom, and Home to reset.</p>
+          </div>
         </div>
         <div>
           ${sectionTitle('Save data')}
@@ -1384,12 +1406,14 @@
     const r = E.loadFrom(slot);
     if (!r.ok) { UI.toast('⚠️', r.error, 'warn'); return; }
     closeModal(); UI.buildShell();
+    if (window.DT_ONBOARDING) window.DT_ONBOARDING.start();
   };
   UI._startNew = function () {
     const name = ($('dt-start-name').value || '').trim() || 'Nova Devices';
     E.newGame(name, UI._logo, UI._diff);
     closeModal();
     UI.buildShell();
+    if (window.DT_ONBOARDING) window.DT_ONBOARDING.start();
     UI.toast('🚀', `Welcome to ${name}! Design a device, build a factory, and launch.`, 'success');
   };
 
@@ -1415,7 +1439,7 @@
     const saved = E.listSaves().find(s => s.slot === 'auto' && s.exists);
     if (saved) {
       const r = E.loadFrom('auto');
-      if (r.ok) { UI.buildShell(); return; }
+      if (r.ok) { UI.buildShell(); if (window.DT_ONBOARDING) window.DT_ONBOARDING.start(); return; }
     }
     E.newGame('Nova Devices', 0, 'standard');
     E.state.time.paused = true;

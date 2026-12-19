@@ -37,6 +37,18 @@ for (const type of types) {
   controller.destroy();
   assert.strictEqual(canvas._dtViewer, null, type + ' viewer cleans up');
 }
+frames.clear();
+const keyboardController = window.DT_VIEWER.mount(canvas, { type: 'smartphone' });
+canvas.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+canvas.dispatchEvent(new window.KeyboardEvent('keydown', { key: '+', bubbles: true }));
+canvas.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+keyboardController.destroy();
+frames.clear();
+const reducedController = window.DT_VIEWER.mount(canvas, { type: 'smartphone' }, { reducedMotion: true });
+assert.strictEqual(frames.size, 0, 'reduced motion does not start an animation loop');
+canvas.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+assert.strictEqual(frames.size, 0, 'keyboard interaction remains static in reduced motion');
+reducedController.destroy();
 assert.strictEqual(window.DT_VIEWER.mount(null, {}), null);
 window.close();
 console.log('✅ 3D viewer regression tests passed');

@@ -7,10 +7,12 @@
   <meta name="description" content="Device Tycoon — design devices in 3D, develop technology, build factories, and grow a global technology company." />
   <meta name="theme-color" content="#0b1020" />
   <title>Device Tycoon · 3D Company Studio</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="../style.css" />
   <link rel="stylesheet" href="dt/studio.css" />
 </head>
 <body class="dt-app">
+  <a class="skip-link" href="#dt-view">Skip to company content</a>
   <div class="dt-layout">
     <aside class="dt-sidebar" id="dt-sidebar" aria-label="Company navigation"></aside>
     <div class="dt-sidebar-scrim" id="dt-sidebar-scrim" onclick="DT_UI.toggleSidebar()"></div>
@@ -32,10 +34,10 @@
         </div>
       </header>
       <div class="dt-advisor" id="dt-advisor" aria-live="polite"></div>
-      <div class="dt-view" id="dt-view"></div>
+      <div class="dt-view" id="dt-view" tabindex="-1"></div>
     </main>
   </div>
-  <div class="dt-toasts" id="dt-toasts"></div>
+  <div class="dt-toasts" id="dt-toasts" role="status" aria-live="polite"></div>
 
   <script src="/api/config"></script>
   <script src="dt/data.js"></script>
@@ -43,7 +45,12 @@
   <script src="dt/viewer.js"></script>
   <script src="dt/ui.js"></script>
   <script src="dt/three-d.js"></script>
+  <script src="dt/onboarding.js"></script>
+  <script src="dt/accessibility.js"></script>
+  <script src="dt/progression.js"></script>
+  <script src="dt/community.js"></script>
   <script src="dt/supabase-client.js"></script>
   <script src="dt/cloud.js"></script>
+  <script src="/pwa.js"></script>
 </body>
 </html>

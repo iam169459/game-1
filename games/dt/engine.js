@@ -6,6 +6,7 @@
   const uid = (prefix) => prefix + '_' + Math.random().toString(36).slice(2, 9) + (stateSeq++);
 
   let stateSeq = 0;
+  let checkingAchievements = false;
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -25,7 +26,7 @@
     const diff = DATA.DIFFICULTIES[difficultyId] || DATA.DIFFICULTIES.standard;
     stateSeq = 0;
     const s = {
-      meta: { version: DATA.SAVE_VERSION, companyName: companyName || 'My Tech Co', logo: logoId || '📱', difficulty: diff.name, createdAt: now(), savedAt: now(), tutorialSeen: false },
+      meta: { version: DATA.SAVE_VERSION, companyName: companyName || 'My Tech Co', logo: logoId || '📱', difficulty: diff.name, createdAt: now(), savedAt: now(), tutorialSeen: false, tutorialStep: 0 },
       time: { day: 1, month: 1, year: 2026, weekday: 3, speed: 1, paused: true },
       money: diff.money,
       reputation: 25,
@@ -59,6 +60,8 @@
       shareHistory: [],
       salesHistory: [],
       notifications: [],
+      achievements: {},
+      achievementPoints: 0,
       totals: { unitsSold: 0, revenue: 0, designsMade: 0 }
     };
     engine.state = s;
@@ -75,6 +78,36 @@
     s.notifications.unshift({ icon, text, kind: kind || 'info', day: s.time.day, at: now() });
     if (s.notifications.length > 40) s.notifications.length = 40;
     engine.emit('notify', { icon, text, kind });
+    if (engine.checkAchievements) engine.checkAchievements();
+  };
+
+  engine.checkAchievements = function () {
+    const s = engine.state;
+    if (!s || checkingAchievements || !Array.isArray(DATA.ACHIEVEMENTS)) return;
+    if (!s.achievements || typeof s.achievements !== 'object') s.achievements = {};
+    if (!Number.isFinite(s.achievementPoints)) s.achievementPoints = 0;
+    checkingAchievements = true;
+    try {
+      for (const def of DATA.ACHIEVEMENTS) {
+        if (s.achievements[def.id]) continue;
+        let current = 0;
+        try { current = Number(def.progress(s, engine)) || 0; } catch (e) { current = 0; }
+        if (current < def.target) continue;
+        s.achievements[def.id] = s.time.day;
+        s.achievementPoints += def.points;
+        engine.notify('🏆', `${def.name} unlocked · +${def.points} achievement points`, 'success');
+      }
+    } finally { checkingAchievements = false; }
+  };
+
+  engine.achievementProgress = function () {
+    const s = engine.state;
+    if (!s) return [];
+    return DATA.ACHIEVEMENTS.map(def => {
+      let current = 0;
+      try { current = Math.max(0, Number(def.progress(s, engine)) || 0); } catch (e) { current = 0; }
+      return { ...def, current: Math.min(current, def.target), target: def.target, unlocked: !!(s.achievements && s.achievements[def.id]) };
+    });
   };
 
   // ---------- helpers ----------
@@ -131,6 +164,7 @@
   engine.computeDesign = function (type, parts, meta) {
     const s = engine.state;
     const t = DATA.DEVICE_TYPES[type];
+    meta = meta || {};
     if (!t || !parts || typeof parts !== 'object') return null;
     let perf = 0, quality = 0, appeal = 0, wsum = 0;
     let throttle = 0, osMismatch = false;
@@ -190,6 +224,11 @@
         appeal += colorBonus;
       }
     }
+    const generation = clamp(Math.round(meta.generation || 1), 1, 99);
+    const generationBonus = Math.min(6, (generation - 1) * 2);
+    perf += generationBonus;
+    quality += generationBonus;
+    appeal += generationBonus;
     if (batteryLife != null) appeal += clamp((batteryLife - 50) * 0.06, -3, 3);
     return {
       perf: clamp(Math.round(perf), 1, 100),
@@ -200,7 +239,8 @@
       throttle,
       osMismatch,
       appearance: appearanceId,
-      colorBonus: Math.round(colorBonus * 10) / 10
+      colorBonus: Math.round(colorBonus * 10) / 10,
+      generationBonus
     };
   };
 
@@ -236,7 +276,7 @@
     if (!t) return { ok: false, error: 'Unknown device type' };
     cfg.budget = Math.round(Number(cfg.budget == null ? 50000 : cfg.budget));
     if (!Number.isFinite(cfg.budget) || cfg.budget < 20000 || cfg.budget > 200000) return { ok: false, error: 'Budget must be between $20,000 and $200,000' };
-    const stats = engine.computeDesign(cfg.type, cfg.parts, { appearance: cfg.appearance, colors: cfg.colors });
+    const stats = engine.computeDesign(cfg.type, cfg.parts, { appearance: cfg.appearance, colors: cfg.colors, generation: cfg.generation });
     if (!stats) return { ok: false, error: 'Select every component' };
     const name = (cfg.name || '').trim();
     if (!name) return { ok: false, error: 'Product name required' };
@@ -270,7 +310,7 @@
 
   engine.completeDesign = function (proj) {
     const s = engine.state;
-    const stats = engine.computeDesign(proj.type, proj.parts, { appearance: proj.appearance, colors: proj.colors });
+    const stats = engine.computeDesign(proj.type, proj.parts, { appearance: proj.appearance, colors: proj.colors, generation: proj.generation });
     if (!stats) return;
     const design = {
       id: uid('dsn'),
@@ -344,6 +384,7 @@
 
     if (s.time.day === engine.daysInMonth(s.time.year, s.time.month)) engine.monthClose();
     if (s.time.day === 15) engine.autosave();
+    engine.checkAchievements();
     engine.emit('tick');
   };
 
@@ -1514,6 +1555,13 @@
           p.discontinued = p.discontinued || (!p.active && p.launchedDay != null);
           p.launchedDay = p.launchedDay == null ? (p.active ? d.time.day : null) : p.launchedDay;
         }
+      },
+      8: (d) => {
+        d.achievements = d.achievements && typeof d.achievements === 'object' ? d.achievements : {};
+        d.achievementPoints = Number.isFinite(d.achievementPoints) ? d.achievementPoints : 0;
+        d.totals = d.totals || {};
+        d.meta.tutorialStep = Number.isFinite(d.meta.tutorialStep) ? d.meta.tutorialStep : 0;
+        for (const design of (d.designs || [])) design.generation = design.generation || 1;
       }
     };
     while (v < DATA.SAVE_VERSION) {

@@ -164,6 +164,17 @@
     const stop = () => { sc.dragging = false; };
     el.addEventListener('pointerup', stop);
     el.addEventListener('pointercancel', stop);
+    el.setAttribute('aria-label', 'Interactive 3D device. Use arrow keys to rotate and Home to reset.');
+    el.addEventListener('keydown', event => {
+      if (event.key === 'ArrowLeft') sc.rot.yaw -= 8;
+      else if (event.key === 'ArrowRight') sc.rot.yaw += 8;
+      else if (event.key === 'ArrowUp') sc.rot.pitch = Math.max(-72, sc.rot.pitch - 6);
+      else if (event.key === 'ArrowDown') sc.rot.pitch = Math.min(72, sc.rot.pitch + 6);
+      else if (event.key === 'Home') sc.rot = { yaw: -28, pitch: -16 };
+      else return;
+      event.preventDefault();
+      applyTransform(sc);
+    });
     applyTransform(sc);
     ensureLoop();
   };
@@ -189,7 +200,7 @@
   };
 
   function stepDevice(sc, now) {
-    if (!sc.dragging && now - sc.last > 2200) {
+    if (!sc.dragging && !document.body.classList.contains('dt-reduced-motion') && now - sc.last > 2200) {
       sc.rot.yaw += 0.35;
       applyTransform(sc);
     }
@@ -233,7 +244,7 @@
 
     const lines = Math.max(1, Math.min(6, f.lines || 1));
     const speed = state.paused ? 0 : (state.speed || 1);
-    const t = now / 1000;
+    const t = document.body.classList.contains('dt-reduced-motion') ? 0 : now / 1000;
     const s = 17, cos30 = 0.866, sin30 = 0.5;
     const cx = w / 2, cy = h * 0.62;
     const iso = (x, y, z) => [cx + (x - y) * cos30 * s, cy + (x + y) * sin30 * s - (z || 0) * s];

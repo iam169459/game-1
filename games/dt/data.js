@@ -3,7 +3,7 @@
 
   const DATA = {};
 
-  DATA.SAVE_VERSION = 8;
+  DATA.SAVE_VERSION = 9;
 
   DATA.MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -38,7 +38,8 @@
   DATA.DIFFICULTIES = {
     chill: { name: 'Chill', money: 1000000, competitorSpeed: 0.7 },
     standard: { name: 'Standard', money: 600000, competitorSpeed: 1 },
-    hard: { name: 'Hard', money: 320000, competitorSpeed: 1.35 }
+    hard: { name: 'Hard', money: 320000, competitorSpeed: 1.35 },
+    expert: { name: 'Expert', money: 180000, competitorSpeed: 1.65 }
   };
 
   DATA.DEVICE_TYPES = {
@@ -216,6 +217,17 @@
   ];
 
   DATA.LOAN = { rate: 0.07, termDays: 360, maxDebt: 3000000 };
+
+  DATA.ACHIEVEMENTS = [
+    { id: 'first_design', name: 'First Sketch', icon: '✏️', description: 'Complete your first device design', points: 25, target: 1, progress: s => s.designs.length },
+    { id: 'first_factory', name: 'Ground Broken', icon: '🏭', description: 'Build your first factory', points: 40, target: 1, progress: s => s.factories.length },
+    { id: 'first_launch', name: 'Market Ready', icon: '🚀', description: 'Launch your first product', points: 50, target: 1, progress: s => s.products.filter(p => p.active).length },
+    { id: 'generation_3', name: 'Third Generation', icon: '🧬', description: 'Design a third-generation product', points: 75, target: 3, progress: s => s.designs.reduce((max, d) => Math.max(max, d.generation || 1), 1) },
+    { id: 'team_20', name: 'Growing Team', icon: '👥', description: 'Reach 20 employees', points: 75, target: 20, progress: s => s.employees.length },
+    { id: 'global_expansion', name: 'Global Footprint', icon: '🌍', description: 'Unlock all six regions', points: 100, target: 6, progress: s => s.regionsUnlocked.length },
+    { id: 'revenue_million', name: 'Million Dollar Brand', icon: '💎', description: 'Earn $1M in lifetime revenue', points: 100, target: 1000000, progress: s => s.totals.revenue },
+    { id: 'tech_leader', name: 'Tech Leader', icon: '👑', description: 'Reach a $100M company valuation', points: 150, target: 100000000, progress: (s, E) => E.valuation() }
+  ];
 
   DATA.EVENTS = [
     { id: 'holiday', name: 'Holiday Season', text: 'Gift buying surges across all segments.', mult: 1.6, days: 20, weight: 3 },

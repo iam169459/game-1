@@ -7,9 +7,11 @@
   <meta name="description" content="Game Arcade — play classic browser games and build a global technology company in the interactive 3D Device Tycoon studio." />
   <meta name="theme-color" content="#0b1020" />
   <title>Game Arcade · Play & Build</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="arcade-page">
+  <a class="skip-link" href="#games">Skip to games</a>
   <header class="site-nav">
     <a class="brand" href="index.html"><span class="brand-mark">G</span><span>Game<span class="brand-accent">Arcade</span></span></a>
     <nav class="site-links" aria-label="Main navigation"><a href="#games">Games</a><a href="#studio">3D Studio</a><a href="#about">About</a></nav>
@@ -60,5 +62,7 @@
       window.addEventListener('pagehide', () => { if (heroViewer) heroViewer.destroy(); });
     }
   </script>
+  <script src="/games/dt/accessibility.js"></script>
+  <script src="/pwa.js"></script>
 </body>
 </html>
