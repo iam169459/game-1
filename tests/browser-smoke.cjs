@@ -2,7 +2,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -33,23 +33,49 @@ const server = http.createServer((req, res) => {
 });
 
 function run(browserUrl, expected, name) {
-  const args = ['--headless', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--virtual-time-budget=2500', '--dump-dom', browserUrl];
+  const args = ['--headless', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--no-proxy-server', '--dump-dom', browserUrl];
   if (process.env.SCREENSHOT_DIR) {
     fs.mkdirSync(process.env.SCREENSHOT_DIR, { recursive: true });
     args.push(`--screenshot=${path.join(process.env.SCREENSHOT_DIR, name + '.png')}`, '--window-size=1440,900');
   }
-  const result = spawnSync(browser, args, { encoding: 'utf8', timeout: 45000, maxBuffer: 20 * 1024 * 1024 });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`${name} browser exited ${result.status}: ${result.stderr}`);
-  if (!result.stdout.includes(expected)) throw new Error(`${name} did not render expected content: ${expected}`);
-  console.log(`  ✔ ${name} rendered in headless Chromium`);
+  return new Promise((resolve, reject) => {
+    const child = spawn(browser, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve();
+    };
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      finish(new Error(`${name} browser timed out`));
+    }, 45000);
+    child.stdout.on('data', chunk => { stdout += chunk.toString(); });
+    child.stderr.on('data', chunk => { stderr += chunk.toString(); });
+    child.on('error', finish);
+    child.on('close', code => {
+      if (code !== 0) return finish(new Error(`${name} browser exited ${code}: ${stderr}`));
+      if (!stdout.includes(expected)) return finish(new Error(`${name} did not render expected content: ${expected}`));
+      console.log(`  ✔ ${name} rendered in headless Chromium`);
+      finish();
+    });
+  });
 }
 
-server.listen(0, '127.0.0.1', () => {
+server.listen(0, '127.0.0.1', async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    run(base + '/index.html', 'Game Arcade', 'arcade');
-    run(base + '/games/device-tycoon.html', 'Device Tycoon', 'device-tycoon');
+    await run(base + '/index.html', 'Game Arcade', 'arcade');
+    await run(base + '/games/snake.html', 'Snake', 'snake');
+    await run(base + '/games/tetris.html', 'Tetris', 'tetris');
+    await run(base + '/games/2048.html', '2048', '2048');
+    await run(base + '/games/breakout.html', 'Breakout', 'breakout');
+    await run(base + '/games/mining-tycoon.html', 'Mining Tycoon', 'mining-tycoon');
+    await run(base + '/games/device-tycoon.html', 'Device Tycoon', 'device-tycoon');
     console.log('✅ Browser smoke test passed');
   } catch (error) {
     console.error(error);

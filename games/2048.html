@@ -5,10 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <meta name="description" content="2048 — slide, merge, and reach 2048" />
+  <script src="/error-monitor.js"></script>
   <meta name="theme-color" content="#0f1220" />
   <title>2048</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="../style.css?v=2" />
+  <link rel="stylesheet" href="arcade.css" />
   <style>
     .board {
       display: grid;
@@ -58,6 +60,7 @@
     <button class="primary" id="overlay-btn">Start</button>
   </div>
 
+<script src="arcade.js"></script>
 <script>
 const boardEl = document.getElementById('board');
 const scoreEl = document.getElementById('score');
@@ -128,7 +131,7 @@ function move(dir) {
 
   const rotate = g => g[0].map((_, i) => g.map(r => r[i]).reverse());
   let g = grid.map(r => r.slice());
-  const turns = {up: 1, right: 2, down: 3, left: 0}[dir];
+  const turns = {up: 3, right: 2, down: 1, left: 0}[dir];
   for (let i = 0; i < turns; i++) g = rotate(g);
   g = g.map(row => {
     const r = slideRow(row);
@@ -142,6 +145,7 @@ function move(dir) {
   score += gained;
   scoreEl.textContent = score;
   if (score > best) { best = score; bestEl.textContent = best; localStorage.setItem('2048-best', best); }
+  if (window.Arcade) window.Arcade.score(score);
   addTile();
   render();
   if (grid.some(row => row.includes(2048))) {
@@ -165,6 +169,7 @@ function end(title, finalScore) {
   overlayText.textContent = 'Score: ' + finalScore;
   overlayBtn.textContent = 'Play again';
   overlay.classList.remove('hidden');
+  if (window.Arcade) window.Arcade.end(finalScore);
   if (window.Leaderboard) window.Leaderboard.offer(finalScore);
 }
 
@@ -173,17 +178,9 @@ document.addEventListener('keydown', e => {
   if (dirs[e.key]) { e.preventDefault(); move(dirs[e.key]); }
 });
 
-let touchStart = null;
-boardEl.addEventListener('touchstart', e => { touchStart = e.touches[0]; }, {passive: true});
-boardEl.addEventListener('touchend', e => {
-  if (!touchStart) return;
-  const t = e.changedTouches[0];
-  const dx = t.clientX - touchStart.clientX;
-  const dy = t.clientY - touchStart.clientY;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+if (window.Arcade) window.Arcade.swipe(boardEl, (dx, dy) => {
   move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
-  touchStart = null;
-}, {passive: true});
+});
 
 overlayBtn.addEventListener('click', () => {
   overlay.classList.add('hidden');
@@ -191,6 +188,7 @@ overlayBtn.addEventListener('click', () => {
 });
 
 reset();
+if (window.Arcade) window.Arcade.init('2048');
 </script>
   <script src="leaderboard.js"></script>
   <script src="../theme.js"></script>

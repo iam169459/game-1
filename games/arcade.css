@@ -1,0 +1,26 @@
+.arcade-extras { width: min(560px, 100%); margin: 18px auto 0; padding: 16px; text-align: left; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
+.arcade-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.arcade-panel-head strong { display: block; margin-top: 4px; font-size: 14px; }
+.arcade-kicker { color: var(--accent2); font-size: 9px; font-weight: 800; letter-spacing: 0.12em; }
+.arcade-points { color: var(--accent); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.arcade-muted { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.arcade-extras p { margin: 10px 0; }
+.arcade-progress { height: 8px; overflow: hidden; background: var(--panel2); border-radius: 999px; }
+.arcade-progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: inherit; transition: width 0.25s ease; }
+.arcade-panel-actions, .arcade-audio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.arcade-button { padding: 7px 10px; color: var(--text); background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 11px; font-weight: 700; cursor: pointer; }
+.arcade-button:hover:not(:disabled) { border-color: var(--accent); }
+.arcade-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.arcade-button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.arcade-achievements { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.arcade-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.arcade-badge { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel2); filter: grayscale(1); opacity: 0.45; }
+.arcade-badge.unlocked { filter: none; opacity: 1; border-color: var(--accent); }
+.arcade-touch-controls { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.arcade-touch-button { display: none; min-width: 48px; min-height: 44px; padding: 8px 12px; color: var(--text); background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 18px; font-weight: 800; touch-action: manipulation; }
+.arcade-touch-button:active { background: var(--accent); color: #fff; }
+
+@media (pointer: coarse), (max-width: 600px) {
+  .arcade-touch-button { display: inline-flex; align-items: center; justify-content: center; }
+  .arcade-extras { padding: 13px; }
+}

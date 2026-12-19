@@ -71,9 +71,64 @@ function testMining() {
   window.close();
 }
 
+function test2048Directions() {
+  const initial = [[2, 0, 2, 4], [2, 4, 0, 8], [4, 4, 8, 8], [0, 2, 4, 16]];
+  const slide = row => {
+    const values = row.filter(Boolean);
+    const out = [];
+    for (let i = 0; i < values.length; i++) {
+      if (values[i] === values[i + 1]) { out.push(values[i] * 2); i++; }
+      else out.push(values[i]);
+    }
+    while (out.length < 4) out.push(0);
+    return out;
+  };
+  const expected = (grid, direction) => {
+    if (direction === 'left') return grid.map(slide);
+    if (direction === 'right') return grid.map(row => slide(row.slice().reverse()).reverse());
+    const columns = [0, 1, 2, 3].map(x => grid.map(row => row[x]));
+    const result = direction === 'up' ? columns.map(slide) : columns.map(column => slide(column.slice().reverse()).reverse());
+    return [0, 1, 2, 3].map(y => result.map(column => column[y]));
+  };
+  for (const direction of ['left', 'right', 'up', 'down']) {
+    const dom = new JSDOM(fs.readFileSync(path.join(root, 'games/2048.html'), 'utf8'), { url: 'https://example.test/', runScripts: 'outside-only' });
+    const { window } = dom;
+    window.eval(inlineScript('2048.html') + `\noverlay.classList.add('hidden'); addTile = () => {}; render = () => {}; end = () => {}; grid = ${JSON.stringify(initial)}; score = 0; won = true; over = false; move('${direction}'); window.__directionGrid = grid;`);
+    assert.strictEqual(JSON.stringify(window.__directionGrid), JSON.stringify(expected(initial, direction)), '2048 ' + direction + ' move');
+    window.close();
+  }
+}
+
+function testArcadeAudio() {
+  const dom = new JSDOM('<!doctype html><body><div class="game-shell"></div></body>', { url: 'https://example.test/', runScripts: 'outside-only' });
+  const { window } = dom;
+  let intervals = 0;
+  let clears = 0;
+  window.setTimeout = () => 0;
+  window.setInterval = () => ++intervals;
+  window.clearInterval = () => { clears++; };
+  window.AudioContext = class {
+    constructor() { this.currentTime = 0; this.destination = {}; }
+    createOscillator() { return { frequency: {}, connect() {}, start() {}, stop() {} }; }
+    createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+  };
+  window.eval(fs.readFileSync(path.join(root, 'games/arcade.js'), 'utf8'));
+  window.Arcade.init('snake');
+  window.Arcade.setMusic(true);
+  assert.strictEqual(intervals, 1, 'music starts');
+  window.document.querySelector('[data-arcade-sound]').click();
+  assert.strictEqual(window.Arcade.state().audio.sound, false);
+  assert.strictEqual(clears, 1, 'sound off stops music');
+  window.document.querySelector('[data-arcade-sound]').click();
+  assert.strictEqual(intervals, 2, 'sound on resumes enabled music');
+  window.close();
+}
+
 (async () => {
   await testLeaderboard();
   test2048();
+  test2048Directions();
+  testArcadeAudio();
   testSnake();
   testMining();
   console.log('✅ Arcade regression tests passed');

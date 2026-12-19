@@ -147,7 +147,7 @@ try {
 
 try {
   UI.nav('oslab');
-  check('OS compat checkboxes present', window.document.querySelectorAll('[data-os-compat]').length === 8);
+  check('OS compat checkboxes present', window.document.querySelectorAll('[data-os-compat]').length === Object.keys(window.DT_DATA.DEVICE_TYPES).length);
   window.document.getElementById('dt-os-name').value = 'UITestOS';
   const boxes = [...window.document.querySelectorAll('[data-os-compat]')];
   boxes.forEach((b, i) => { b.checked = i < 2; });
