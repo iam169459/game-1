@@ -42,7 +42,7 @@ function testPageIntegration() {
     assert.ok(html.includes('theme.js'), page + ' loads the theme controller');
   }
   const mining = fs.readFileSync(path.join(root, 'games/mining-tycoon.html'), 'utf8');
-  assert.ok(mining.includes('href="mining.css"'));
+  assert.ok(mining.includes('href="mining.css?v=2"'));
   assert.ok(!mining.includes('<style>'), 'Mining Tycoon does not override the shared theme with inline CSS');
 }
 
