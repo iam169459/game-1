@@ -5,7 +5,7 @@
 ### Frontend
 - Pure static site, no build step: `index.html` arcade + `games/device-tycoon.html` shell.
 - Game code in `games/dt/`:
-  - `data.js` — catalogs + `DATA.SAVE_VERSION = 8`.
+  - `data.js` — catalogs + `DATA.SAVE_VERSION = 9`.
   - `engine.js` (1,343 lines) — the whole simulation. Key facts:
     - `engine.tick()` advances exactly **one game day** and calls, in order:
       `tickProduction, tickSales, tickProjects, tickEmployees, tickCompetitors, tickMarketing, tickEvents`, `monthClose`, and (on day 15) `autosave`.

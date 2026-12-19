@@ -23,9 +23,14 @@
     else localStorage.removeItem(SESSION_KEY);
   }
 
+  function appUrl() {
+    return window.location.origin + window.location.pathname;
+  }
+
   async function request(path, opts = {}) {
     if (!cfg.url) throw new Error('Cloud not configured');
-    const r = await fetch(cfg.url + path, {
+    const requestPath = opts.redirectTo ? path + (path.includes('?') ? '&' : '?') + 'redirect_to=' + encodeURIComponent(opts.redirectTo) : path;
+    const r = await fetch(cfg.url + requestPath, {
       method: opts.method || 'GET',
       headers: {
         apikey: cfg.anon,
@@ -48,8 +53,9 @@
   }
 
   async function signup(email, password, username) {
-    const data = await request('/auth/v1/signup', { method: 'POST', body: { email, password, data: { username } } });
-    if (data && data.access_token) saveSession(data);
+    const data = await request('/auth/v1/signup', { method: 'POST', body: { email, password, data: { username } }, redirectTo: appUrl() });
+    const session = data && (data.access_token ? data : data.session);
+    if (session && session.access_token) saveSession(session);
     return data;
   }
 
@@ -89,7 +95,11 @@
   async function updateUser(attrs) { return request('/auth/v1/user', { method: 'PUT', body: attrs }); }
 
   function resetPassword(email) {
-    return request('/auth/v1/recover', { method: 'POST', body: { email } });
+    return request('/auth/v1/recover', { method: 'POST', body: { email }, redirectTo: appUrl() });
+  }
+
+  function resendConfirmation(email) {
+    return request('/auth/v1/resend', { method: 'POST', body: { type: 'signup', email }, redirectTo: appUrl() });
   }
 
   // PostgREST with RLS (client uses the user's own token).
@@ -108,5 +118,5 @@
   loadSession();
 
   window.DT_SUPA = { cfg, get session() { return session || loadSession(); }, loadSession, saveSession,
-    signup, login, refresh, logout, ensureSession, updateUser, resetPassword, rest, request };
+    signup, login, refresh, logout, ensureSession, updateUser, resetPassword, resendConfirmation, rest, request };
 })();

@@ -69,3 +69,10 @@ the game runs in local mode (localStorage only), exactly as before.
 - Close the browser for a few minutes at 4× speed → sign back in → the offline
   progress report should show real production/sales/finance deltas.
 - Admin: with your email in `ADMIN_EMAILS`, the Cloud page shows the monitoring panel.
+
+## 7. PWA and offline behavior
+
+- `manifest.webmanifest` and `icons/` provide install metadata and home-screen icons.
+- `sw.js` precaches only static HTML, CSS, JavaScript, and icons. `/api/` requests are never cached, so leaderboard, authentication, backup, and cloud simulation traffic always uses the network.
+- Register the service worker over HTTPS or localhost. Offline navigation falls back to cached pages; Device Tycoon continues in local mode when cloud configuration is unavailable.
+- After changing precached assets, bump `CACHE` in `sw.js` so returning users receive the new shell.

@@ -21,7 +21,7 @@ function validateState(state) {
   if (!state.meta || typeof state.meta !== 'object') return 'Not a valid save (missing meta)';
   if (!state.time || !state.time.year || !state.time.month || !state.time.day) return 'Not a valid save (missing time)';
   if (typeof state.money !== 'number' || !isFinite(state.money)) return 'Not a valid save (bad money)';
-  const SAVE_VERSION = 8;
+  const SAVE_VERSION = 9;
   if ((state.meta.version || 0) > SAVE_VERSION) return `Save is from a newer game version (v${state.meta.version})`;
   return null;
 }
