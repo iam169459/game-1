@@ -138,11 +138,16 @@ drop policy if exists events_self on public.simulation_events;
 create policy events_self on public.simulation_events
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- simulation_ticks is an internal worker journal. Do not grant client roles
+-- broad read/write access; server functions use the service key, which bypasses RLS.
 drop policy if exists ticks_self on public.simulation_ticks;
-create policy ticks_self on public.simulation_ticks
-  for all using (true) with check (true); -- writes happen via service key only; owners may read nothing
 
 -- ============ indexes ============
 create index if not exists companies_due_idx on public.companies (last_sim_at) where paused = false;
 create index if not exists backups_user_idx on public.backup_records (user_id, created_at desc);
 create index if not exists events_user_idx on public.simulation_events (user_id, seen, created_at desc);
+
+-- The admin aggregate is called only by /api/admin using the service key.
+-- Do not expose account or operational aggregates to ordinary client sessions.
+revoke all on function public.admin_stats() from public, anon, authenticated;
+grant execute on function public.admin_stats() to service_role;
