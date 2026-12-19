@@ -35,7 +35,11 @@
   async function submit(score, btn) {
     const saved = localStorage.getItem('arcade-name') || '';
     const input = prompt('Your name for the leaderboard:', saved);
-    if (input === null) return;
+    if (input === null) {
+      btn.disabled = false;
+      btn.textContent = '🏆 Save score';
+      return;
+    }
     const name = input.trim().slice(0, 20) || 'Anonymous';
     localStorage.setItem('arcade-name', name);
     btn.disabled = true;
@@ -49,6 +53,7 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'failed');
       btn.textContent = `Saved — rank #${data.rank}`;
+      btn.disabled = true;
       render(data.entries || []);
     } catch (e) {
       btn.textContent = 'Save failed';
@@ -60,13 +65,17 @@
     offer(score) {
       if (typeof score !== 'number') return;
       const overlayBtn = document.getElementById('overlay-btn');
-      if (!overlayBtn || document.getElementById('lb-save')) return;
-      const btn = document.createElement('button');
-      btn.id = 'lb-save';
-      btn.className = 'primary secondary';
+      if (!overlayBtn) return;
+      let btn = document.getElementById('lb-save');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'lb-save';
+        btn.className = 'primary secondary';
+        overlayBtn.parentNode.insertBefore(btn, overlayBtn.nextSibling);
+      }
+      btn.disabled = false;
       btn.textContent = '🏆 Save score';
-      btn.addEventListener('click', () => submit(score, btn));
-      overlayBtn.parentNode.insertBefore(btn, overlayBtn.nextSibling);
+      btn.onclick = () => submit(score, btn);
     }
   };
 

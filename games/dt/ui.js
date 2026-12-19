@@ -25,7 +25,7 @@
   const bar = (v, color) => `<div class="dt-bar"><div style="width:${clamp(v, 0, 100)}%;background:${color || 'var(--dt-accent)'}"></div></div>`;
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  UI.esc = esc; UI.fmtM = fmtM; UI.fmtN = fmtN;
+  UI.esc = esc; UI.fmtM = fmtM; UI.fmtN = fmtN; UI.$ = $;
 
   // ---------- toasts & modal ----------
   UI.toast = function (icon, text, kind) {
@@ -53,7 +53,7 @@
   };
 
   UI.closeModal = closeModal;
-  function closeModal() { const m = $('dt-modal'); if (m) m.remove(); }
+  function closeModal() { UI.destroyViewer('specViewer'); UI.specDesignId = null; const m = $('dt-modal'); if (m) m.remove(); }
 
   UI.confirmModal = function (title, text, onYes) {
     UI.modal(title, `<p>${esc(text)}</p>`, [
@@ -155,10 +155,12 @@
     NAV.forEach(n => (groups[n.group] = groups[n.group] || []).push(n));
     $('dt-sidebar').innerHTML =
       `<div class="dt-logo"><span id="dt-logo-icon">📱</span><div><strong id="dt-sb-company">Company</strong><div class="dt-sb-tier" id="dt-sb-tier"></div></div></div>` +
+      `<div class="dt-sidebar-caption">WORKSPACE</div>` +
       Object.entries(groups).map(([g, items]) =>
         `<div class="dt-nav-group"><div class="dt-nav-group-label">${g}</div>` +
         items.map(n => `<button class="dt-nav-btn" data-view="${n.id}" onclick="DT_UI.nav('${n.id}')"><span>${n.icon}</span>${n.label}</button>`).join('') +
-        `</div>`).join('');
+        `</div>`).join('') +
+      `<div class="dt-sidebar-foot"><span class="dt-status-dot"></span><div><strong>Company OS</strong><div class="dt-muted dt-small">Autosave is on</div></div></div>`;
     UI.nav('dashboard', true);
   };
 
@@ -167,6 +169,16 @@
     document.querySelectorAll('.dt-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     UI.render(true);
     if (window.innerWidth < 900) $('dt-sidebar').classList.remove('open');
+    const scrim = $('dt-sidebar-scrim');
+    if (scrim) scrim.classList.remove('show');
+  };
+
+  UI.toggleSidebar = function () {
+    const sidebar = $('dt-sidebar');
+    const scrim = $('dt-sidebar-scrim');
+    if (!sidebar) return;
+    sidebar.classList.toggle('open');
+    if (scrim) scrim.classList.toggle('show', sidebar.classList.contains('open'));
   };
 
   UI.updateTopbar = function () {
@@ -179,10 +191,38 @@
     const cloudEl = $('dt-cloud');
     if (cloudEl && window.DT_CLOUD) cloudEl.innerHTML = window.DT_CLOUD.pill();
     $('dt-sb-company').textContent = s.meta.companyName;
+    const topCompany = $('dt-topbar-company');
+    if (topCompany) topCompany.textContent = s.meta.companyName;
     $('dt-logo-icon').textContent = D.LOGOS[s.meta.logo] || s.meta.logo;
     const tier = E.companyTier();
     $('dt-sb-tier').textContent = tier.icon + ' ' + tier.name;
     document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('active', Number(b.dataset.speed) === (s.time.paused ? 0 : s.time.speed)));
+  };
+
+  UI.destroyViewer = function (name) {
+    const controller = UI[name];
+    if (controller && controller.destroy) controller.destroy();
+    UI[name] = null;
+  };
+
+  UI.destroyViewers = function () {
+    UI.destroyViewer('designViewer');
+    UI.destroyViewer('dashboardViewer');
+    UI.destroyViewer('specViewer');
+  };
+
+  UI.mountViewer = function (canvasId, design, name) {
+    if (!window.DT_VIEWER) return null;
+    const canvas = $(canvasId);
+    if (!canvas) return null;
+    const controller = window.DT_VIEWER.mount(canvas, design, { autoRotate: true });
+    if (name) UI[name] = controller;
+    return controller;
+  };
+
+  UI.viewerAction = function (action, name) {
+    const controller = UI[name];
+    if (controller && typeof controller[action] === 'function') controller[action]();
   };
 
   // ---------- render loop ----------
@@ -191,15 +231,42 @@
     if (!s || !$('dt-view')) return;
     const t = Date.now();
     if (!force && t - UI.lastRender < 400) return;
+    const active = document.activeElement;
+    const editing = active && $('dt-view').contains(active) && /INPUT|SELECT|TEXTAREA/.test(active.tagName);
+    if (!force && (editing || (UI.currentView === 'design' && UI.designViewer))) {
+      UI.updateTopbar();
+      UI.updateAdvisor();
+      return;
+    }
     UI.lastRender = t;
+    const openSpecDesign = $('dt-spec-3d') ? UI.specDesignId : null;
+    UI.destroyViewers();
     UI.updateTopbar();
     UI.updateAdvisor();
     const view = UI.views[UI.currentView] || UI.views.dashboard;
-    $('dt-view').innerHTML = view();
+    const meta = {
+      dashboard: ['Company overview', 'Your business at a glance'],
+      products: ['Product portfolio', 'Launch, price and manage every device'],
+      design: ['3D Design Studio', 'Configure components and preview your product in 3D'],
+      chips: ['Chip Lab', 'Design custom processors and graphics'],
+      oslab: ['OS Lab', 'Build software and license it to the market'],
+      research: ['Research', 'Unlock the next generation of technology'],
+      factories: ['Operations', 'Factories, production lines and inventory'],
+      employees: ['People', 'Build your team and develop your people'],
+      marketing: ['Marketing', 'Campaigns and regional brand strength'],
+      market: ['Market intelligence', 'Competitors, share and market events'],
+      world: ['Global expansion', 'New regions, factories and brand presence'],
+      finance: ['Finance', 'Cash flow, profitability and debt'],
+      settings: ['Settings', 'Company identity, appearance and save data'],
+      cloud: ['Cloud & backups', 'Sync and recover your company saves']
+    }[UI.currentView] || ['Device Tycoon', 'Company management simulation'];
+    $('dt-view').innerHTML = `<div class="dt-page-head"><div><div class="dt-eyebrow">DEVICE TYCOON · COMPANY OS</div><h1>${meta[0]}</h1><p>${meta[1]}</p></div><div class="dt-page-status"><span class="dt-status-dot"></span>${s.time.paused ? 'Simulation paused' : 'Live simulation'}</div></div>` + view();
     UI.afterRender();
+    if (openSpecDesign) {
+      const design = s.designs.find(d => d.id === openSpecDesign);
+      if (design) UI.mountViewer('dt-spec-3d', design, 'specViewer');
+    }
   };
-
-  // ---------- advisor bar ----------
   UI.advisorDismissed = (() => {
     try { return JSON.parse(localStorage.getItem('dt-advisor-dismissed') || '{}'); } catch (e) { return {}; }
   })();
@@ -228,6 +295,8 @@
     const s = E.state;
     if (UI.currentView === 'dashboard') {
       UI.lineChart('dt-chart-valuation', [{ values: s.valuationHistory.map(v => v.value), labels: s.valuationHistory.map(v => v.label) }]);
+      const spotlight = s.designs[s.designs.length - 1] || { type: 'smartphone', name: 'Nova X1', colors: ['Ocean Blue'], appearance: 'futuristic' };
+      UI.mountViewer('dt-dashboard-3d', spotlight, 'dashboardViewer');
     } else if (UI.currentView === 'finance') {
       UI.lineChart('dt-chart-fin', [
         { values: s.finance.history.map(h => h.revenue), labels: s.finance.history.map(h => h.label) },
@@ -278,29 +347,37 @@
     const tier = E.companyTier();
     const activeProjects = s.research.active.length + s.chipProjects.length + s.osProjects.length;
     const lastFin = s.finance.history[s.finance.history.length - 1];
+    const spotlight = s.designs[s.designs.length - 1] || { type: 'smartphone', name: 'Nova X1', colors: ['Ocean Blue'], appearance: 'futuristic' };
     return `
+      <div class="dt-welcome dt-card">
+        <div><div class="dt-eyebrow">${tier.icon} ${tier.name.toUpperCase()}</div><h2>Welcome back, ${esc(s.meta.companyName)}.</h2><p>Turn bold ideas into a global technology company.</p></div>
+        <div class="dt-actions"><button class="dt-btn dt-btn-primary" onclick="DT_UI.nav('design')">✏️ Design a device</button><button class="dt-btn" onclick="DT_UI.nav('finance')">View finances</button></div>
+      </div>
       <div class="dt-cards">
-        ${statCard('Cash', fmtM(s.money), (lastFin ? `Last month profit: ${fmtM(lastFin.profit)}` : 'Build your first product'))}
-        ${statCard('Valuation', fmtM(E.valuation()), tier.icon + ' ' + tier.name + (tier.next ? ' → next tier ' + fmtM(tier.next) : ''))}
-        ${statCard('Reputation', Math.round(s.reputation) + ' / 100', bar(s.reputation, '#ffd43b'))}
+        ${statCard('Cash on hand', fmtM(s.money), lastFin ? `Last month profit: ${fmtM(lastFin.profit)}` : 'Build your first product', 'dt-stat-accent')}
+        ${statCard('Company valuation', fmtM(E.valuation()), tier.next ? `Next tier at ${fmtM(tier.next)}` : 'You have reached the top tier')}
+        ${statCard('Brand reputation', Math.round(s.reputation) + ' / 100', bar(s.reputation, '#ffd43b'))}
         ${statCard('Units sold', fmtN(s.totals.unitsSold), 'Lifetime · ' + fmtM(s.totals.revenue) + ' revenue')}
       </div>
-      ${sectionTitle('Company valuation')}
-      <div class="dt-card"><canvas id="dt-chart-valuation" style="width:100%;height:190px"></canvas></div>
-      <div class="dt-cols">
+      <div class="dt-dashboard-grid">
+        <div class="dt-card dt-chart-card"><div class="dt-card-head"><div><h3 class="dt-h3">Company valuation</h3><p class="dt-muted dt-small">Track the value of your business over time</p></div><span class="dt-badge">${tier.name}</span></div><canvas id="dt-chart-valuation" style="width:100%;height:190px"></canvas></div>
+        <div class="dt-card dt-spotlight"><div class="dt-card-head"><div><h3 class="dt-h3">Product spotlight</h3><p class="dt-muted dt-small">Interactive 3D preview</p></div><span class="dt-badge dt-badge-purple">3D</span></div><canvas id="dt-dashboard-3d" class="dt-3d-canvas" aria-label="3D product preview"></canvas><div class="dt-spotlight-name">${esc(spotlight.name || D.DEVICE_TYPES[spotlight.type].name)}</div></div>
+      </div>
+      <div class="dt-dashboard-grid dt-dashboard-lower">
         <div>
-          ${sectionTitle('In progress')}
+          ${sectionTitle('Operations pulse')}
           <div class="dt-card">
             ${activeProjects === 0 ? '<p class="dt-muted">No active projects. Start research, a chip, or an OS project.</p>' : `
               ${s.research.active.map(p => `<div class="dt-row-mini"><span>🔬 ${esc(D.RESEARCH.find(r => r.id === p.id)?.name || p.id)}</span>${bar(p.progress / p.points * 100)}</div>`).join('')}
               ${s.chipProjects.map(p => `<div class="dt-row-mini"><span>💾 Chip: ${esc(p.name)}</span>${bar(p.progress / p.days * 100, '#4dd7fa')}</div>`).join('')}
               ${s.osProjects.map(p => `<div class="dt-row-mini"><span>💽 OS: ${esc(p.name)} ${esc(p.version)}</span>${bar(p.progress / p.daysNeeded * 100, '#c77dff')}</div>`).join('')}`}
+            <div class="dt-actions dt-quick-actions"><button class="dt-btn" onclick="DT_UI.nav('research')">Start research</button><button class="dt-btn" onclick="DT_UI.nav('factories')">Manage factories</button><button class="dt-btn" onclick="DT_UI.nav('employees')">Manage people</button></div>
           </div>
         </div>
         <div>
           ${sectionTitle('Activity')}
           <div class="dt-card dt-feed">
-            ${s.notifications.length ? s.notifications.slice(0, 12).map(n => `<div class="dt-feed-item"><span>${n.icon}</span><div><div>${esc(n.text)}</div><time>Day ${n.day}</time></div></div>`).join('') : '<p class="dt-muted">Nothing yet — time to build something!</p>'}
+            ${s.notifications.length ? s.notifications.slice(0, 8).map(n => `<div class="dt-feed-item"><span>${n.icon}</span><div><div>${esc(n.text)}</div><time>Day ${n.day}</time></div></div>`).join('') : '<p class="dt-muted">Nothing yet — time to build something!</p>'}
           </div>
         </div>
       </div>`;
@@ -311,20 +388,22 @@
     const s = E.state;
     const rows = s.products.map(p => {
       const d = s.designs.find(x => x.id === p.designId);
-      const type = D.DEVICE_TYPES[p.type];
+      const type = D.DEVICE_TYPES[p.type] || { icon: '📦', name: p.type };
       const seg = D.SEGMENTS[p.segment || 'mid'] || D.SEGMENTS.mid;
+      const status = p.discontinued ? 'Archived' : p.active ? 'Live' : 'Draft';
+      const statusClass = p.discontinued ? 'dt-badge-muted' : p.active ? 'dt-badge-green' : 'dt-badge-purple';
       return `<tr>
         <td><strong>${esc(p.name)}</strong><div class="dt-muted dt-small">${type.icon} ${type.name} · Gen ${p.generation || 1} · ${seg.name}${p.model && p.model !== p.name ? ' · ' + esc(p.model) : ''}</div></td>
-        <td>${fmtM(p.price)}<div class="dt-muted dt-small">cost ${fmtM(E.deviceCost(d) || 0)}</div></td>
+        <td><span class="dt-badge ${statusClass}">${status}</span></td>
+        <td>${fmtM(p.price)}<div class="dt-muted dt-small">cost ${fmtM(d ? E.deviceCost(d) || 0 : 0)}</div></td>
         <td>${fmtN(p.units)}</td>
         <td>${fmtN(p.sold)}</td>
         <td>${fmtM(p.revenue)}</td>
         <td>${p.review ? '⭐ ' + p.review : '—'}</td>
-        <td>${p.momentum.toFixed(2)}×</td>
+        <td>${Number(p.momentum || 1).toFixed(2)}×</td>
         <td class="dt-actions">
           ${d ? `<button class="dt-btn" onclick="DT_UI.specModal('${d.id}')">Specs</button>` : ''}
-          <button class="dt-btn" onclick="DT_UI.priceModal('${p.id}')">Price</button>
-          <button class="dt-btn" onclick="DT_UI.discontinue('${p.id}')">Stop</button>
+          ${p.discontinued ? `<button class="dt-btn dt-btn-primary" onclick="DT_UI.relaunch('${p.id}')">Relaunch</button>` : p.active ? `<button class="dt-btn" onclick="DT_UI.priceModal('${p.id}')">Price</button><button class="dt-btn" onclick="DT_UI.discontinue('${p.id}')">Stop</button>` : `<button class="dt-btn dt-btn-primary" onclick="DT_UI.launchModal('${p.designId}')">Launch</button>`}
         </td></tr>`;
     }).join('');
     const designCards = s.designs.map(d => {
@@ -332,20 +411,31 @@
       const value = E.designValue(d);
       const cost = E.deviceCost(d);
       const seg = D.SEGMENTS[d.segment || 'mid'] || D.SEGMENTS.mid;
-      const launched = s.products.some(p => p.designId === d.id && p.active);
+      const live = s.products.find(p => p.designId === d.id && p.active);
+      const draft = s.products.find(p => p.designId === d.id && !p.active && !p.discontinued);
+      const archived = s.products.find(p => p.designId === d.id && p.discontinued);
+      const action = live ? '<span class="dt-badge dt-badge-green">On sale</span>' : draft ? `<button class="dt-btn dt-btn-primary" onclick="DT_UI.launchModal('${d.id}')">🚀 Launch draft</button>` : archived ? `<button class="dt-btn dt-btn-primary" onclick="DT_UI.relaunch('${archived.id}')">Relaunch</button>` : `<button class="dt-btn dt-btn-primary" onclick="DT_UI.launchModal('${d.id}')">🚀 Launch</button>`;
       return `<div class="dt-card dt-design-card">
         <div class="dt-design-head"><span class="dt-design-icon">${t.icon}</span><div><strong>${esc(d.name)}</strong><div class="dt-muted dt-small">${t.name} · Gen ${d.generation || 1} · ${seg.name}${d.model && d.model !== d.name ? ' · ' + esc(d.model) : ''}</div></div></div>
         <div class="dt-specs">
           <span>⚡ Perf ${d.perf}</span><span>🛡️ Quality ${d.quality}</span><span>✨ Appeal ${d.appeal}</span><span>💎 Value ${value}</span>
         </div>
         <div class="dt-specs"><span>🧾 Cost ${fmtM(cost || 0)}</span><span>🏷️ Suggested ${fmtM(Math.round(t.refPrice * (0.45 + value / 100 * 1.15) * seg.fairMult))}</span></div>
-        <div class="dt-actions">${launched ? '<span class="dt-muted dt-small">On sale</span>' : `<button class="dt-btn dt-btn-primary" onclick="DT_UI.launchModal('${d.id}')">🚀 Launch</button>`}<button class="dt-btn" onclick="DT_UI.view3DModal('${d.id}')">🧊 3D</button><button class="dt-btn" onclick="DT_UI.specModal('${d.id}')">Specs</button></div>
+        <div class="dt-actions">${action}<button class="dt-btn" onclick="DT_UI.view3DModal('${d.id}')">🧊 3D</button><button class="dt-btn" onclick="DT_UI.specModal('${d.id}')">3D specs</button></div>
       </div>`;
     }).join('');
+    const liveCount = s.products.filter(p => p.active).length;
+    const draftCount = s.products.filter(p => !p.active && !p.discontinued).length;
+    const archivedCount = s.products.filter(p => p.discontinued).length;
     return `
-      ${sectionTitle('Launched products')}
-      <div class="dt-card dt-table-wrap">${s.products.length ? `<table class="dt-table"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Sold</th><th>Revenue</th><th>Review</th><th>Momentum</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="dt-muted">No products yet. Design something, build units in a factory, then launch.</p>'}</div>
-      ${sectionTitle('Designs')}
+      <div class="dt-cards">
+        ${statCard('Live products', liveCount, 'Generating revenue')}
+        ${statCard('Ready drafts', draftCount, 'Stock waiting for launch')}
+        ${statCard('Archived', archivedCount, 'Relaunch when ready')}
+      </div>
+      ${sectionTitle('Product portfolio')}
+      <div class="dt-card dt-table-wrap">${s.products.length ? `<table class="dt-table"><thead><tr><th>Product</th><th>Status</th><th>Price</th><th>Stock</th><th>Sold</th><th>Revenue</th><th>Review</th><th>Momentum</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="dt-muted">No products yet. Design something, build units in a factory, then launch.</p>'}</div>
+      ${sectionTitle('Design library')}
       <div class="dt-grid-2">${designCards || '<p class="dt-muted">No designs yet — open the Design Studio.</p>'}</div>`;
   };
 
@@ -371,7 +461,7 @@
           const price = Number(wrap.querySelector('#dt-launch-price').value) || suggested;
           const regions = [...wrap.querySelectorAll('.dt-checks input:checked')].map(i => i.value);
           const r = E.launchProduct(designId, price, regions);
-          if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+          if (!r.ok) return UI.toast('⚠️', r.error, 'warn');
           closeModal(); UI.render(true);
         }
       }]);
@@ -390,7 +480,7 @@
       return c ? `<tr><td>${D.PART_NAMES[part]}</td><td>${esc(c.name)}</td><td>P${c.perf} Q${c.quality} A${c.appeal}</td></tr>` : '';
     }).join('');
     UI.modal(d.name + ' — specifications', `
-      <div id="dt3d-spec"></div>
+      <div class="dt-3d-frame dt-spec-3d"><canvas id="dt-spec-3d" class="dt-3d-canvas" aria-label="3D product specifications preview"></canvas><div class="dt-3d-badge">INTERACTIVE 3D</div></div>
       <div class="dt-specs">
         <span>📦 ${t.name} · Gen ${d.generation || 1}</span>
         <span>🎯 ${seg.name} segment</span>
@@ -406,7 +496,8 @@
       </div>
       <table class="dt-table"><thead><tr><th>Part</th><th>Component</th><th>Rating</th></tr></thead><tbody>${compRows}</tbody></table>`,
       [{ label: 'Close' }]);
-    if (window.DT_3D) window.DT_3D.mountDevice('spec-preview', $('dt3d-spec'), { type: d.type, appearance: d.appearance, colors: d.colors });
+    UI.specDesignId = designId;
+    UI.mountViewer('dt-spec-3d', d, 'specViewer');
   };
 
   UI.view3DModal = function (designId) {
@@ -439,16 +530,38 @@
       [{ label: 'Cancel' }, {
         label: 'Apply', primary: true, onClick: (wrap) => {
           const v = Number(wrap.querySelector('#dt-new-price').value);
-          if (v > 0) { p.price = Math.round(v); p.momentum = clamp(p.momentum - 0.05, 0.7, 1.5); }
+          if (!Number.isFinite(v) || v < 1) return UI.toast('⚠️', 'Price must be at least $1', 'warn');
+          p.price = Math.round(v);
+          p.momentum = clamp(p.momentum - 0.05, 0.7, 1.5);
           closeModal(); UI.render(true);
         }
       }]);
   };
 
+  UI.relaunch = function (productId) {
+    const p = E.state.products.find(x => x.id === productId);
+    if (!p) return;
+    const regionBoxes = E.state.regionsUnlocked.map(rid => {
+      const r = D.REGIONS.find(x => x.id === rid);
+      return `<label class="dt-check"><input type="checkbox" value="${rid}" ${!p.regions || p.regions.includes(rid) ? 'checked' : ''}> ${esc(r.name)}</label>`;
+    }).join('');
+    UI.modal('Relaunch ' + p.name, `
+      <p class="dt-muted">Bring this archived product back with a fresh price and launch plan.</p>
+      <label class="dt-label">Launch price</label><input id="dt-relaunch-price" class="dt-input" type="number" value="${p.price}" min="1">
+      <label class="dt-label">Regions</label><div class="dt-checks">${regionBoxes}</div>`,
+      [{ label: 'Cancel' }, { label: 'Relaunch product', primary: true, onClick: (wrap) => {
+        const price = Number(wrap.querySelector('#dt-relaunch-price').value);
+        const regions = [...wrap.querySelectorAll('.dt-checks input:checked')].map(i => i.value);
+        const r = E.relaunchProduct(productId, price, regions);
+        if (!r.ok) return UI.toast('⚠️', r.error, 'warn');
+        closeModal(); UI.render(true);
+      } }]);
+  };
+
   UI.discontinue = function (productId) {
-    UI.confirmModal('Discontinue product', 'Stop selling this product? Remaining stock stays in inventory.', () => {
-      const p = E.state.products.find(x => x.id === productId);
-      if (p) p.active = false;
+    UI.confirmModal('Discontinue product', 'Stop selling this product? Remaining stock stays in inventory and the product can be relaunched later.', () => {
+      const r = E.discontinueProduct(productId);
+      if (!r.ok) UI.toast('⚠️', r.error, 'warn');
       UI.render(true);
     });
   };
@@ -492,7 +605,7 @@
             <label class="dt-label">Product name</label><input id="dt-design-name" class="dt-input" placeholder="e.g. Nova X1" maxlength="28">
             <label class="dt-label">Model name</label><input id="dt-design-model" class="dt-input" placeholder="e.g. NX-100" maxlength="20">
             <label class="dt-label">Generation</label><input id="dt-design-gen" class="dt-input" type="number" min="1" max="99" value="1">
-            <label class="dt-label">Target segment</label><select id="dt-design-segment" class="dt-input" onchange="UI.designState.segment=this.value; UI.updateDesignPreview()">${segOpts}</select>
+            <label class="dt-label">Target segment</label><select id="dt-design-segment" class="dt-input" onchange="DT_UI.designState.segment=this.value; DT_UI.updateDesignPreview()">${segOpts}</select>
           </div>
           ${sectionTitle('2 · Pick components')}
           <div class="dt-card">${partRows}
@@ -501,10 +614,10 @@
           </div>
           ${sectionTitle('3 · Appearance & budget')}
           <div class="dt-card">
-            <label class="dt-label">Design language</label><select class="dt-input" onchange="UI.designState.appearance=this.value; UI.updateDesignPreview()">${apOpts}</select>
+            <label class="dt-label">Design language</label><select class="dt-input" onchange="DT_UI.designState.appearance=this.value; DT_UI.updateDesignPreview()">${apOpts}</select>
             <label class="dt-label">Color options</label><div class="dt-check-grid">${colorBoxes}</div>
             <label class="dt-label">Development budget: <span id="dt-design-budget-v">${fmtM(UI.designState.budget)}</span></label>
-            <input type="range" min="20000" max="200000" step="5000" value="${UI.designState.budget}" class="dt-range" oninput="UI.designState.budget=+this.value; $('dt-design-budget-v').textContent=DT_UI.fmtM(this.value); DT_UI.updateDesignPreview()">
+            <input type="range" min="20000" max="200000" step="5000" value="${UI.designState.budget}" class="dt-range" oninput="DT_UI.designState.budget=+this.value; DT_UI.$('dt-design-budget-v').textContent=DT_UI.fmtM(this.value); DT_UI.updateDesignPreview()">
             <p class="dt-muted dt-small">≈ ${days} dev days · polish +${polish} to quality &amp; appeal · paid up front</p>
           </div>
         </div>
@@ -565,6 +678,7 @@
   UI.updateDesignPreview = function () {
     const el = $('dt-design-preview');
     if (!el) return;
+    UI.destroyViewer('designViewer');
     const { stats, cost } = UI.designStats();
     if (!stats) {
       el.innerHTML = '<p class="dt-muted">Pick components…</p><div id="dt3d-design"></div>';
@@ -579,7 +693,9 @@
     const days = clamp(Math.round(budget / 5000), 5, 40);
     const polish = clamp(Math.round(budget / 20000), 0, 10);
     el.innerHTML = `
-      <div id="dt3d-design"></div>
+      <div class="dt-studio-preview-head"><div><div class="dt-eyebrow">LIVE 3D PREVIEW</div><strong>${t.icon} ${esc(D.DEVICE_TYPES[UI.designState.type].name)}</strong></div><div class="dt-actions"><button class="dt-btn dt-btn-small" onclick="DT_UI.viewerAction('rotate','designViewer')">Rotate</button><button class="dt-btn dt-btn-small" onclick="DT_UI.viewerAction('reset','designViewer')">Reset</button></div></div>
+      <div class="dt-3d-frame"><canvas id="dt-design-3d" class="dt-3d-canvas" aria-label="Interactive 3D device preview"></canvas><div class="dt-3d-badge">DRAG · ORBIT · ZOOM</div></div>
+      <details class="dt-alt-3d"><summary>Alternative CSS 3D view</summary><div id="dt3d-design"></div></details>
       <div class="dt-specs dt-specs-big">
         <span>⚡ Perf <strong>${stats.perf}</strong></span>
         <span>🛡️ Quality <strong>${stats.quality}</strong></span>
@@ -600,6 +716,7 @@
       ${stats.throttle > 0 ? `<p class="dt-muted dt-small" style="color:#ff8787">🌡️ Thermal throttling: −${stats.throttle} perf / −${Math.round(stats.throttle * 0.4)} quality — this chip runs too hot for this device's cooling. Improve the cooling component or pick a cooler chip.</p>` : ''}
       ${stats.osMismatch ? '<p class="dt-muted dt-small" style="color:#ff8787">💽 OS mismatch: this OS does not support this device type — quality −10, appeal −8. Pick a compatible OS or extend its compatibility with an update.</p>' : ''}
       ${bar(value, value > 70 ? '#69db7c' : value > 45 ? '#ffd43b' : '#ff6b6b')}`;
+    UI.mountViewer('dt-design-3d', { type: UI.designState.type, colors: UI.designState.colors, appearance: UI.designState.appearance }, 'designViewer');
     if (window.DT_3D) window.DT_3D.mountDevice('design-preview', $('dt3d-design'), { type: UI.designState.type, appearance: UI.designState.appearance, colors: UI.designState.colors });
   };
 
@@ -649,8 +766,8 @@
             <label class="dt-label">Family</label><input id="dt-chip-family" class="dt-input" placeholder="e.g. Fusion (repeat to speed up future chips)" maxlength="24" list="dt-chip-families">
             <datalist id="dt-chip-families">${Object.keys(famCount).map(f => `<option value="${esc(f)}">`).join('')}</datalist>
             <label class="dt-label">Architecture</label><select id="dt-chip-arch" class="dt-input">${archOpts}</select>
-            <label class="dt-label">Cores: <span id="dt-chip-cores-v">4</span></label><input id="dt-chip-cores" type="range" min="2" max="16" value="4" class="dt-range" oninput="$('dt-chip-cores-v').textContent=this.value">
-            <label class="dt-label">Clock: <span id="dt-chip-clock-v">2.4 GHz</span></label><input id="dt-chip-clock" type="range" min="12" max="38" value="24" class="dt-range" oninput="$('dt-chip-clock-v').textContent=(this.value/10).toFixed(1)+' GHz'">
+            <label class="dt-label">Cores: <span id="dt-chip-cores-v">4</span></label><input id="dt-chip-cores" type="range" min="2" max="16" value="4" class="dt-range" oninput="DT_UI.$('dt-chip-cores-v').textContent=this.value">
+            <label class="dt-label">Clock: <span id="dt-chip-clock-v">2.4 GHz</span></label><input id="dt-chip-clock" type="range" min="12" max="38" value="24" class="dt-range" oninput="DT_UI.$('dt-chip-clock-v').textContent=(this.value/10).toFixed(1)+' GHz'">
             <label class="dt-label">Process node</label><select id="dt-chip-node" class="dt-input">${nodeOpts}</select>
             <label class="dt-label">Graphics</label><select id="dt-chip-gpu" class="dt-input">${gpuOpts}</select>
             <p class="dt-muted dt-small">Hot chips throttle in devices without strong cooling; complexity raises dev time &amp; cost. Reusing a family shortens future projects.</p>
@@ -711,7 +828,7 @@
           <div class="dt-card">
             <label class="dt-label">OS name</label><input id="dt-os-name" class="dt-input" placeholder="e.g. NovaOS" maxlength="22">
             <label class="dt-label">Budget: <span id="dt-os-budget-v">${fmtM(60000)}</span></label>
-            <input id="dt-os-budget" type="range" min="20000" max="240000" step="10000" value="60000" class="dt-range" oninput="$('dt-os-budget-v').textContent=DT_UI.fmtM(this.value)">
+            <input id="dt-os-budget" type="range" min="20000" max="240000" step="10000" value="60000" class="dt-range" oninput="DT_UI.$('dt-os-budget-v').textContent=DT_UI.fmtM(this.value)">
             <label class="dt-label">Focus</label>
             <select id="dt-os-focus" class="dt-input"><option value="ui">UI & usability</option><option value="perf">Performance</option><option value="security">Security & stability</option></select>
             <label class="dt-label">Device compatibility (each type adds dev time)</label>
@@ -913,7 +1030,7 @@
       <label class="dt-label">Factory name</label><input id="dt-fac-name" class="dt-input" value="${esc(s.meta.companyName.split(' ')[0])} Works" maxlength="24">
       <label class="dt-label">Location</label><select id="dt-fac-region" class="dt-input">${regionOpts}</select>
       <label class="dt-label">Production lines: <span id="dt-fac-lines-v">2</span></label>
-      <input id="dt-fac-lines" type="range" min="1" max="6" value="2" class="dt-range" oninput="$('dt-fac-lines-v').textContent=this.value">`,
+      <input id="dt-fac-lines" type="range" min="1" max="6" value="2" class="dt-range" oninput="DT_UI.$('dt-fac-lines-v').textContent=this.value">`,
       [{ label: 'Cancel' }, {
         label: '🏗️ Build', primary: true, onClick: (wrap) => {
           const name = wrap.querySelector('#dt-fac-name').value.trim() || 'Factory';
@@ -946,10 +1063,10 @@
     const monthly = s.employees.reduce((a, e) => a + e.salary, 0);
     const depts = Object.entries(byDept).map(([dept, list]) => `
       <div class="dt-card"><strong>${dept} (${list.length})</strong>
-        ${list.map(e => `<div class="dt-emp"><div><strong>${esc(e.name)}</strong> <span class="dt-muted dt-small">${D.EMPLOYEE_ROLES[e.role].icon} ${D.EMPLOYEE_ROLES[e.role].name}${e.role === 'worker' && e.factoryId ? ' · ' + esc((s.factories.find(f => f.id === e.factoryId) || {}).name || '') : ''}</span>
+        ${list.map(e => `<div class="dt-emp"><div><strong>${esc(e.name)}</strong> <span class="dt-muted dt-small">${D.EMPLOYEE_ROLES[e.role].icon} ${D.EMPLOYEE_ROLES[e.role].name} · Level ${e.level || 1}${e.role === 'worker' && e.factoryId ? ' · ' + esc((s.factories.find(f => f.id === e.factoryId) || {}).name || '') : ''}</span>
           <div class="dt-specs dt-small"><span>🎓 ${e.skill}</span><span>💼 ${e.exp}y</span><span>💵 ${fmtM(e.salary)}/mo</span></div></div>
           <div class="dt-emp-side">${bar(e.satisfaction, e.satisfaction > 55 ? '#69db7c' : e.satisfaction > 30 ? '#ffd43b' : '#ff6b6b')}
-          <div class="dt-actions"><button class="dt-btn" onclick="DT_UI.trainEmp('${e.id}')" title="Train">🎓</button><button class="dt-btn" onclick="DT_UI.raiseEmp('${e.id}')" title="+10% raise">💵</button><button class="dt-btn" onclick="DT_UI.fireEmp('${e.id}')" title="Fire">🗑️</button></div></div>
+          <div class="dt-actions">${(e.level || 1) < 3 ? `<button class="dt-btn" onclick="DT_UI.promoteEmp('${e.id}')" title="Promote">🎖️ Promote</button>` : ''}<button class="dt-btn" onclick="DT_UI.trainEmp('${e.id}')" title="Train">🎓</button><button class="dt-btn" onclick="DT_UI.raiseEmp('${e.id}')" title="+10% raise">💵</button><button class="dt-btn" onclick="DT_UI.fireEmp('${e.id}')" title="Fire">🗑️</button></div></div>
         </div>`).join('')}
       </div>`).join('');
     const candidates = s.candidates.map(c => `<div class="dt-card"><strong>${esc(c.name)}</strong><div class="dt-muted dt-small">${D.EMPLOYEE_ROLES[c.role].icon} ${D.EMPLOYEE_ROLES[c.role].name} · ${c.exp}y exp</div>
@@ -969,11 +1086,15 @@
   UI.hireCand = function (id) {
     const s = E.state;
     const factory = s.factories[0];
-    const r = E.hire(id, null);
-    if (r.ok) {
-      const emp = s.employees[s.employees.length - 1];
-      if (emp.role === 'worker' && factory) emp.factoryId = factory.id;
-    } else UI.toast('⚠️', r.error, 'warn');
+    const r = E.hire(id, factory ? factory.region : null, factory ? factory.id : null);
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    UI.render(true);
+  };
+
+  UI.promoteEmp = function (id) {
+    const r = E.promote(id);
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    else UI.toast('🎖️', `Promoted to level ${r.level}`, 'success');
     UI.render(true);
   };
 
@@ -984,8 +1105,9 @@
   };
 
   UI.raiseEmp = function (id) {
-    E.raise(id, 0.1);
-    UI.toast('💵', 'Raise given (+10%)', 'success');
+    const r = E.raise(id, 0.1);
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    else UI.toast('💵', 'Raise given (+10%)', 'success');
     UI.render(true);
   };
 
@@ -1060,7 +1182,7 @@
     const f = s.finance;
     const last = f.history[f.history.length - 1];
     const loans = f.loans.map(l => `<div class="dt-card dt-row"><div><strong>🏦 Loan</strong><div class="dt-muted dt-small">Principal ${fmtM(l.principal)} @ ${(l.rate * 100).toFixed(0)}% APR</div></div><div style="flex:1">${bar((1 - l.remaining / l.principal) * 100, '#69db7c')}</div><button class="dt-btn" onclick="DT_UI.repay('${l.id}')">Repay ${fmtM(l.remaining)}</button></div>`).join('');
-    const hist = [...f.history].reverse().slice(0, 12).map(h => `<tr><td>${esc(h.label)}</td><td>${fmtM(h.revenue + (h.licensing || 0))}${h.licensing ? `<div class="dt-muted dt-small">incl. licensing ${fmtM(h.licensing)}</div>` : ''}</td><td>${fmtM(h.cogs)}</td><td>${fmtM(h.salaries + h.upkeep)}</td><td>${fmtM(h.marketing + h.rnd)}</td><td>${fmtM(h.interest)}</td><td>${fmtM(h.tax)}</td><td class="${h.profit >= 0 ? 'dt-ok' : 'dt-bad'}">${fmtM(h.profit)}</td></tr>`).join('');
+    const hist = [...f.history].reverse().slice(0, 12).map(h => `<tr><td>${esc(h.label)}</td><td>${fmtM(h.revenue + (h.licensing || 0))}${h.licensing ? `<div class="dt-muted dt-small">incl. licensing ${fmtM(h.licensing)}</div>` : ''}</td><td>${fmtM(h.cogs)}</td><td>${fmtM(h.salaries + h.upkeep)}</td><td>${fmtM(h.marketing + h.rnd)}</td><td>${fmtM(h.interest)}</td><td>${fmtM(h.debtPrincipal || 0)}</td><td>${fmtM(h.tax)}</td><td class="${h.profit >= 0 ? 'dt-ok' : 'dt-bad'}">${fmtM(h.profit)}</td></tr>`).join('');
     const debt = f.loans.reduce((a, l) => a + l.remaining, 0);
     const licMonthly = s.osLicenses.reduce((a, l) => a + l.monthly, 0);
     return `
@@ -1079,8 +1201,8 @@
           <button class="dt-btn" onclick="DT_UI.loanModal()">🏦 Take a loan</button>
         </div>
         <div>${sectionTitle('Monthly P&L (last 12)')}
-          <div class="dt-card dt-table-wrap"><table class="dt-table dt-table-sm"><thead><tr><th>Month</th><th>Rev</th><th>COGS</th><th>Payroll</th><th>Mkt+R&D</th><th>Int</th><th>Tax</th><th>Profit</th></tr></thead><tbody>${hist || '<tr><td colspan="8" class="dt-muted">First month in progress…</td></tr>'}</tbody></table></div>
-          <p class="dt-muted dt-small">Taxes: 19% of quarterly profit, collected every 3 months. Salaries & upkeep charged monthly.</p>
+          <div class="dt-card dt-table-wrap"><table class="dt-table dt-table-sm"><thead><tr><th>Month</th><th>Rev</th><th>COGS</th><th>Payroll</th><th>Mkt+R&D</th><th>Int</th><th>Principal</th><th>Tax</th><th>Profit</th></tr></thead><tbody>${hist || '<tr><td colspan="9" class="dt-muted">First month in progress…</td></tr>'}</tbody></table></div>
+          <p class="dt-muted dt-small">Taxes: 19% of quarterly profit, collected every 3 months. Salaries, upkeep and loan principal reduce cash; only interest is included in profit.</p>
         </div>
       </div>`;
   };
@@ -1143,19 +1265,68 @@
       </div></div>`).join('');
     const logos = D.LOGOS.map((l, i) => `<button class="dt-logo-opt ${s.meta.logo === i ? 'active' : ''}" onclick="DT_UI.setLogo(${i})">${l}</button>`).join('');
     return `
-      ${sectionTitle('Company')}
-      <div class="dt-card">
-        <label class="dt-label">Company name</label><input id="dt-co-name" class="dt-input" value="${esc(s.meta.companyName)}" maxlength="26">
-        <button class="dt-btn" onclick="DT_UI.renameCompany()">Rename</button>
-        <label class="dt-label">Logo</label><div class="dt-logo-grid">${logos}</div>
+      <div class="dt-settings-grid">
+        <div>
+          ${sectionTitle('Company identity')}
+          <div class="dt-card">
+            <label class="dt-label">Company name</label><input id="dt-co-name" class="dt-input" value="${esc(s.meta.companyName)}" maxlength="26">
+            <button class="dt-btn" onclick="DT_UI.renameCompany()">Rename</button>
+            <label class="dt-label">Logo</label><div class="dt-logo-grid">${logos}</div>
+          </div>
+          ${sectionTitle('Appearance')}
+          <div class="dt-card dt-row"><div><strong>Interface theme</strong><div class="dt-muted dt-small">Switch between dark and light workspaces</div></div><button class="dt-btn" onclick="DT_UI.toggleTheme()" id="dt-theme-btn">☀️ / 🌙 Toggle</button></div>
+        </div>
+        <div>
+          ${sectionTitle('Save data')}
+          <div class="dt-card dt-settings-actions"><button class="dt-btn dt-btn-primary" onclick="DT_UI.exportSave()">⬇️ Export save</button><button class="dt-btn" onclick="DT_UI.importSaveModal()">⬆️ Import save</button><p class="dt-muted dt-small">Export a portable JSON backup or import a save from another device. Imports are validated and migrated automatically.</p></div>
+          ${sectionTitle('Save slots')}
+          ${saves}
+          <p class="dt-muted dt-small">Autosave runs every 15 in-game days into the autosave slot. Saves include version metadata and are validated + migrated on load.</p>
+        </div>
       </div>
-      ${sectionTitle('Appearance')}
-      <div class="dt-card dt-row"><span>Theme</span><button class="dt-btn" onclick="DT_UI.toggleTheme()" id="dt-theme-btn">☀️ / 🌙 Toggle</button></div>
-      ${sectionTitle('Save slots')}
-      ${saves}
-      <p class="dt-muted dt-small">Autosave runs every 15 in-game days into the autosave slot. Saves include version metadata and are validated + migrated on load.</p>
       ${sectionTitle('Danger zone')}
-      <button class="dt-btn dt-btn-danger" onclick="DT_UI.resetGame()">🗑️ Delete all data & restart</button>`;
+      <div class="dt-card dt-danger-zone"><div><strong>Reset company</strong><p class="dt-muted dt-small">Delete all local saves and start a new company.</p></div><button class="dt-btn dt-btn-danger" onclick="DT_UI.resetGame()">🗑️ Delete all data & restart</button></div>`;
+  };
+
+  UI.exportSave = function () {
+    const result = E.exportSave();
+    if (!result.ok) return UI.toast('⚠️', result.error, 'warn');
+    if (window.Blob && window.URL && window.URL.createObjectURL) {
+      const url = window.URL.createObjectURL(new window.Blob([result.data], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (E.state.meta.companyName || 'device-tycoon').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-save.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+      return UI.toast('⬇️', 'Save exported', 'success');
+    }
+    UI.modal('Export save', `<p class="dt-muted">Copy this JSON backup:</p><textarea class="dt-input dt-textarea" readonly>${esc(result.data)}</textarea>`, [{ label: 'Close', primary: true }]);
+  };
+
+  UI.importSaveModal = function () {
+    UI.modal('Import save', `
+      <p class="dt-muted">Paste a Device Tycoon JSON save or choose a file. Your current company will be replaced after validation.</p>
+      <input type="file" accept="application/json,.json" onchange="DT_UI.importSaveFile(this)">
+      <label class="dt-label">Save JSON</label><textarea id="dt-import-data" class="dt-input dt-textarea" placeholder="Paste save JSON here"></textarea>`,
+      [{ label: 'Cancel' }, { label: 'Import save', primary: true, onClick: () => UI.importSaveText() }]);
+  };
+
+  UI.importSaveFile = function (input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    file.text().then(text => {
+      const area = $('dt-import-data');
+      if (area) area.value = text;
+      UI.toast('📄', 'Save file loaded — review and import', 'info');
+    }).catch(() => UI.toast('⚠️', 'Could not read that file', 'warn'));
+  };
+
+  UI.importSaveText = function () {
+    const area = $('dt-import-data');
+    const r = E.importSave(area ? area.value : '');
+    if (!r.ok) return UI.toast('⚠️', r.error, 'warn');
+    closeModal(); E.setSpeed(0); UI.buildShell(); UI.render(true);
+    UI.toast('✅', 'Save imported successfully', 'success');
   };
 
   UI.setLogo = function (i) { E.state.meta.logo = i; UI.render(true); };
@@ -1234,6 +1405,7 @@
     E.on('notify', n => UI.toast(n.icon, n.text, n.kind));
     E.on('tick', () => UI.render(false));
     E.on('month', () => UI.render(true));
+    if (window.addEventListener) window.addEventListener('pagehide', () => UI.destroyViewers());
     if (window.DT_CLOUD) {
       E.on('time', () => window.DT_CLOUD.onSpeedChange());
       E.on('saved', () => window.DT_CLOUD.onLocalSave());

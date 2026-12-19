@@ -131,6 +131,7 @@
   engine.computeDesign = function (type, parts, meta) {
     const s = engine.state;
     const t = DATA.DEVICE_TYPES[type];
+    if (!t || !parts || typeof parts !== 'object') return null;
     let perf = 0, quality = 0, appeal = 0, wsum = 0;
     let throttle = 0, osMismatch = false;
     for (const part of t.parts) {
@@ -230,13 +231,16 @@
   // ---------- design projects (Phase: design studio) ----------
   engine.startDesignProject = function (cfg) {
     const s = engine.state;
+    cfg = cfg || {};
     const t = DATA.DEVICE_TYPES[cfg.type];
     if (!t) return { ok: false, error: 'Unknown device type' };
+    cfg.budget = Math.round(Number(cfg.budget == null ? 50000 : cfg.budget));
+    if (!Number.isFinite(cfg.budget) || cfg.budget < 20000 || cfg.budget > 200000) return { ok: false, error: 'Budget must be between $20,000 and $200,000' };
     const stats = engine.computeDesign(cfg.type, cfg.parts, { appearance: cfg.appearance, colors: cfg.colors });
     if (!stats) return { ok: false, error: 'Select every component' };
     const name = (cfg.name || '').trim();
     if (!name) return { ok: false, error: 'Product name required' };
-    const budget = clamp(Math.round(cfg.budget || 50000), 20000, 200000);
+    const budget = cfg.budget;
     if (s.money < budget) return { ok: false, error: `Not enough money (need $${budget.toLocaleString()})` };
     s.money -= budget;
     s.finance.monthRnD += budget;
@@ -314,7 +318,7 @@
   };
 
   engine.daysInMonth = function (year, month) {
-    return DATA.MONTH_DAYS[(month - 1) % 12];
+    return DATA.daysInMonth(year, month);
   };
 
   engine.tick = function () {
@@ -358,6 +362,8 @@
     const f = s.factories.find(x => x.id === factoryId);
     const d = s.designs.find(x => x.id === designId);
     if (!f || !d) return { ok: false, error: 'Not found' };
+    qty = Math.floor(Number(qty));
+    if (!Number.isFinite(qty) || qty < 1 || qty > 1000000) return { ok: false, error: 'Quantity must be between 1 and 1,000,000' };
     if (f.jobs.length >= f.lines) return { ok: false, error: 'All lines busy' };
     const job = { id: uid('job'), designId, qty, done: 0, defectRate: engine.defectRate(f) };
     f.jobs.push(job);
@@ -455,11 +461,84 @@
   };
 
   // ---------- products & sales (Phase 8/9) ----------
+  engine.discontinueProduct = function (productId) {
+    const s = engine.state;
+    const p = s.products.find(x => x.id === productId && x.active);
+    if (!p) return { ok: false, error: 'Active product not found' };
+    p.active = false;
+    p.discontinued = true;
+    p.discontinuedDay = s.time.day;
+    engine.notify('📦', `${p.name} discontinued — remaining stock is archived`, 'info');
+    return { ok: true };
+  };
+
+  engine.relaunchProduct = function (productId, price, regions) {
+    const s = engine.state;
+    const p = s.products.find(x => x.id === productId && x.discontinued);
+    if (!p) return { ok: false, error: 'Archived product not found' };
+    price = Math.round(Number(price == null ? p.price : price));
+    if (!Number.isFinite(price) || price < 1) return { ok: false, error: 'Price must be at least $1' };
+    const selectedRegions = Array.isArray(regions) ? regions.filter(id => s.regionsUnlocked.includes(id)) : (p.regions || s.regionsUnlocked).filter(id => s.regionsUnlocked.includes(id));
+    if (!selectedRegions.length) return { ok: false, error: 'Select at least one launch region' };
+    p.price = price;
+    p.regions = selectedRegions;
+    p.active = true;
+    p.discontinued = false;
+    p.discontinuedDay = null;
+    p.launchedDay = s.time.day;
+    p.momentum = 1.6;
+    engine.notify('🚀', `${p.name} relaunched at $${price}!`, 'success');
+    return { ok: true, product: p };
+  };
+
+  engine.exportSave = function () {
+    if (!engine.state) return { ok: false, error: 'No game' };
+    return { ok: true, data: JSON.stringify(engine.state) };
+  };
+
+  engine.importSave = function (raw) {
+    let data;
+    try { data = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return { ok: false, error: 'Invalid save JSON' }; }
+    if (!data || !data.meta || !data.time || typeof data.money !== 'number' || !isFinite(data.money)) return { ok: false, error: 'Invalid save data' };
+    let migrated;
+    try { migrated = engine.migrate(data); } catch (e) { return { ok: false, error: 'Incompatible save data' }; }
+    if (!migrated) return { ok: false, error: 'Incompatible save version' };
+    engine.state = migrated;
+    stateSeq = 0;
+    engine.setSpeed(0);
+    engine.emit('state');
+    engine.notify('📥', 'Save imported successfully', 'success');
+    return { ok: true };
+  };
+
+  engine.promote = function (empId) {
+    const s = engine.state;
+    const e = s.employees.find(x => x.id === empId);
+    if (!e) return { ok: false, error: 'Employee not found' };
+    const level = e.level || 1;
+    if (level >= 3) return { ok: false, error: 'Already at maximum level' };
+    if (e.skill < 60) return { ok: false, error: 'Skill 60+ required for promotion' };
+    if (e.satisfaction < 50) return { ok: false, error: 'Satisfaction 50+ required for promotion' };
+    const cost = Math.round(5000 * level * (0.75 + e.skill / 100));
+    if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
+    s.money -= cost;
+    s.finance.monthRnD += cost;
+    e.level = level + 1;
+    e.skill = clamp(e.skill + 5, 0, 99);
+    e.salary = Math.round(e.salary * 1.1);
+    e.satisfaction = clamp(e.satisfaction + 8, 0, 100);
+    engine.notify('🎖️', `${e.name} promoted to level ${e.level} ($${cost.toLocaleString()})`, 'success');
+    return { ok: true, cost, level: e.level };
+  };
+
   engine.getOrCreateProduct = function (design) {
-    let p = engine.state.products.find(x => x.designId === design.id && x.active);
+    const s = engine.state;
+    let p = s.products.find(x => x.designId === design.id && x.active);
     if (p) return p;
-    p = { id: uid('prod'), designId: design.id, name: design.name, type: design.type, price: Math.round(engine.deviceCost(design) * 1.6), units: 0, sold: 0, revenue: 0, launchedDay: engine.state.time.day, momentum: 1.2, review: 60, active: true, campaign: 0, segment: design.segment || 'mid', generation: design.generation || 1, model: design.model || design.name };
-    engine.state.products.push(p);
+    p = s.products.find(x => x.designId === design.id && !x.active && !x.discontinued);
+    if (p) return p;
+    p = { id: uid('prod'), designId: design.id, name: design.name, type: design.type, price: Math.round(engine.deviceCost(design) * 1.6), units: 0, sold: 0, revenue: 0, launchedDay: null, momentum: 1.2, review: 60, active: false, discontinued: false, campaign: 0, segment: design.segment || 'mid', generation: design.generation || 1, model: design.model || design.name };
+    s.products.push(p);
     return p;
   };
 
@@ -467,11 +546,23 @@
     const s = engine.state;
     const d = s.designs.find(x => x.id === designId);
     if (!d) return { ok: false, error: 'Design not found' };
+    price = Math.round(Number(price));
+    if (!Number.isFinite(price) || price < 1) return { ok: false, error: 'Price must be at least $1' };
+    const selectedRegions = Array.isArray(regions) ? regions.filter(id => s.regionsUnlocked.includes(id)) : [...s.regionsUnlocked];
+    if (!selectedRegions.length) return { ok: false, error: 'Select at least one launch region' };
     const existing = s.products.find(p => p.designId === designId && p.active);
-    if (existing) { existing.price = price; engine.notify('📦', `${d.name} price updated to $${price}`, 'info'); return { ok: true, product: existing }; }
-    const p = engine.getOrCreateProduct(d);
+    if (existing) {
+      existing.price = price;
+      existing.regions = selectedRegions;
+      engine.notify('📦', `${d.name} price updated to $${price}`, 'info');
+      return { ok: true, product: existing };
+    }
+    const p = s.products.find(x => x.designId === designId && !x.discontinued) || engine.getOrCreateProduct(d);
     p.price = price;
-    p.regions = regions && regions.length ? regions : [...s.regionsUnlocked];
+    p.regions = selectedRegions;
+    p.active = true;
+    p.discontinued = false;
+    p.discontinuedDay = null;
     p.momentum = 1.6;
     p.launchedDay = s.time.day;
     engine.notify('🚀', `${d.name} launched at $${price}!`, 'success');
@@ -560,7 +651,7 @@
           if (s.salesHistory.length > 400) s.salesHistory.splice(0, s.salesHistory.length - 400);
           p.momentum = clamp(p.momentum + 0.015, 0.8, 1.5);
         }
-        if (units > p.units) p.momentum = clamp(p.momentum - 0.03, 0.7, 1.5);
+        if (units > sold) p.momentum = clamp(p.momentum - 0.03, 0.7, 1.5);
         p.review = clamp(Math.round(50 + (e.value * 1.1 - (p.price / type.refPrice) * 42) + (s.reputation - 30) / 6), 5, 99);
       });
     }
@@ -645,6 +736,12 @@
   // ---------- projects: chips, os, research (Phase 3/4/7) ----------
   engine.startChipProject = function (name, archId, cores, clock, nodeId, gpuTierId, family) {
     const s = engine.state;
+    name = String(name || '').trim();
+    cores = Math.round(Number(cores));
+    clock = Number(clock);
+    if (!name) return { ok: false, error: 'Chip name required' };
+    if (!Number.isFinite(cores) || cores < 1 || cores > 64) return { ok: false, error: 'Cores must be between 1 and 64' };
+    if (!Number.isFinite(clock) || clock < 0.1 || clock > 10) return { ok: false, error: 'Clock must be between 0.1 and 10 GHz' };
     const arch = DATA.CPU_ARCHS.find(a => a.id === archId);
     const node = DATA.CPU_NODES.find(n => n.id === nodeId);
     if (!arch || !node) return { ok: false, error: 'Invalid config' };
@@ -688,9 +785,15 @@
 
   engine.startOsProject = function (name, budget, focus, compat) {
     const s = engine.state;
+    name = String(name || '').trim();
+    budget = Math.round(Number(budget));
+    if (!name) return { ok: false, error: 'OS name required' };
+    if (!Number.isFinite(budget) || budget < 1) return { ok: false, error: 'Budget must be positive' };
+    if (!['ui', 'perf', 'security'].includes(focus)) return { ok: false, error: 'Invalid OS focus' };
     if (s.money < budget) return { ok: false, error: 'Not enough money' };
     const allTypes = Object.keys(DATA.DEVICE_TYPES);
-    let compatList = Array.isArray(compat) && compat.length ? compat.filter(t => DATA.DEVICE_TYPES[t]) : allTypes.slice();
+    let compatList = Array.isArray(compat) ? compat.filter(t => DATA.DEVICE_TYPES[t]) : allTypes.slice();
+    if (!compatList.length) return { ok: false, error: 'Select at least one device type' };
     if (compatList.length > allTypes.length) compatList = allTypes.slice();
     s.money -= budget;
     s.finance.monthRnD += budget;
@@ -881,25 +984,31 @@
     }
   };
 
-  engine.hire = function (candidateId, regionId) {
+  engine.hire = function (candidateId, regionId, factoryId) {
     const s = engine.state;
     const c = s.candidates.find(x => x.id === candidateId);
     if (!c) return { ok: false, error: 'Gone' };
-    const salaryAsk = Math.round(c.askSalary * (DATA.REGIONS.find(r => r.id === (regionId || 'asia')).wage) / 100) * 100;
-    s.employees.push({ id: uid('emp'), name: c.name, role: c.role, skill: c.skill, exp: c.exp, salary: salaryAsk, satisfaction: 70, factoryId: c.role === 'worker' ? (regionId || null) : null });
+    const region = DATA.REGIONS.find(r => r.id === (regionId || 'asia')) || DATA.REGIONS.find(r => r.id === 'asia');
+    const salaryAsk = Math.round(c.askSalary * region.wage / 100) * 100;
+    const factory = factoryId ? s.factories.find(f => f.id === factoryId) : null;
+    if (c.role === 'worker' && factoryId && !factory) return { ok: false, error: 'Factory not found' };
+    const employee = { id: uid('emp'), name: c.name, role: c.role, skill: c.skill, exp: c.exp, salary: salaryAsk, satisfaction: 70, level: 1, factoryId: c.role === 'worker' ? (factory ? factory.id : null) : null };
+    s.employees.push(employee);
     s.candidates = s.candidates.filter(x => x.id !== candidateId);
     engine.notify('🤝', `Hired ${c.name} (${DATA.EMPLOYEE_ROLES[c.role].name}) at $${salaryAsk}/mo`, 'info');
-    return { ok: true };
+    return { ok: true, employee };
   };
 
   engine.hireWorkerBatch = function (factoryId, count) {
     const s = engine.state;
     const f = s.factories.find(x => x.id === factoryId);
     if (!f) return { ok: false, error: 'No factory' };
+    count = Math.floor(Number(count));
+    if (!Number.isFinite(count) || count < 1 || count > 1000) return { ok: false, error: 'Worker count must be between 1 and 1,000' };
     const region = DATA.REGIONS.find(r => r.id === f.region);
     for (let i = 0; i < count; i++) {
       const skill = Math.round(rnd(30, 80));
-      s.employees.push({ id: uid('emp'), name: `${pick(DATA.FIRST_NAMES)} ${pick(DATA.LAST_NAMES)}`, role: 'worker', skill, exp: Math.round(rnd(0, 5)), salary: Math.round(DATA.EMPLOYEE_ROLES.worker.baseSalary * region.wage / 100) * 100, satisfaction: 70, factoryId });
+      s.employees.push({ id: uid('emp'), name: `${pick(DATA.FIRST_NAMES)} ${pick(DATA.LAST_NAMES)}`, role: 'worker', skill, exp: Math.round(rnd(0, 5)), salary: Math.round(DATA.EMPLOYEE_ROLES.worker.baseSalary * region.wage / 100) * 100, satisfaction: 70, level: 1, factoryId });
     }
     engine.notify('🏭', `${count} workers hired for ${f.name}`, 'info');
     return { ok: true };
@@ -908,10 +1017,11 @@
   engine.fire = function (empId) {
     const s = engine.state;
     const e = s.employees.find(x => x.id === empId);
-    if (!e) return;
+    if (!e) return { ok: false, error: 'Not found' };
     s.employees = s.employees.filter(x => x.id !== empId);
     s.reputation = clamp(s.reputation - 0.4, 1, 100);
     engine.notify('👋', `${e.name} was let go`, 'info');
+    return { ok: true };
   };
 
   engine.train = function (empId) {
@@ -921,6 +1031,7 @@
     const cost = 3000 + e.skill * 60;
     if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
     s.money -= cost;
+    s.finance.monthRnD += cost;
     e.skill = clamp(e.skill + Math.round(rnd(3, 8)), 0, 99);
     e.satisfaction = clamp(e.satisfaction + 4, 0, 100);
     engine.notify('🎓', `${e.name} trained — skill now ${e.skill}`, 'success');
@@ -930,9 +1041,12 @@
   engine.raise = function (empId, pct) {
     const s = engine.state;
     const e = s.employees.find(x => x.id === empId);
-    if (!e) return;
+    if (!e) return { ok: false, error: 'Not found' };
+    pct = Number(pct);
+    if (!Number.isFinite(pct) || pct <= 0 || pct > 1) return { ok: false, error: 'Raise must be between 0% and 100%' };
     e.salary = Math.round(e.salary * (1 + pct));
     e.satisfaction = clamp(e.satisfaction + pct * 160, 0, 100);
+    return { ok: true };
   };
 
   engine.tickEmployees = function () {
@@ -956,6 +1070,8 @@
   engine.buildFactory = function (regionId, name, lines) {
     const s = engine.state;
     const region = DATA.REGIONS.find(r => r.id === regionId);
+    lines = Math.round(Number(lines));
+    if (!Number.isFinite(lines) || lines < 1 || lines > 6) return { ok: false, error: 'Lines must be between 1 and 6' };
     if (!region) return { ok: false, error: 'No region' };
     if (!s.regionsUnlocked.includes(regionId)) return { ok: false, error: 'Region not unlocked' };
     const cost = Math.round((180000 + lines * 60000) * region.factoryCostMult);
@@ -1033,6 +1149,7 @@
   engine.addLine = function (factoryId) {
     const s = engine.state;
     const f = s.factories.find(x => x.id === factoryId);
+    if (!f) return { ok: false, error: 'Factory not found' };
     const region = DATA.REGIONS.find(r => r.id === f.region);
     const cost = Math.round(60000 * region.factoryCostMult);
     if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
@@ -1048,6 +1165,8 @@
     const s = engine.state;
     const c = DATA.CAMPAIGNS.find(x => x.id === campaignId);
     if (!c) return { ok: false, error: 'No campaign' };
+    if (regionId && regionId !== 'all' && !s.regionsUnlocked.includes(regionId)) return { ok: false, error: 'Region not unlocked' };
+    if (productId && !s.products.some(p => p.id === productId && p.active)) return { ok: false, error: 'Product not found' };
     const marketers = s.employees.filter(e => e.role === 'marketer');
     const eff = 1 + marketers.reduce((a, e) => a + e.skill * (0.5 + e.satisfaction / 200) / 300, 0) + (s.mods.marketingEffect || 0);
     const cost = Math.round(c.costPerDay * c.days);
@@ -1100,6 +1219,7 @@
   engine.unlockRegion = function (regionId) {
     const s = engine.state;
     const r = DATA.REGIONS.find(x => x.id === regionId);
+    if (!r) return { ok: false, error: 'Region not found' };
     if (s.regionsUnlocked.includes(regionId)) return { ok: false, error: 'Already unlocked' };
     const cost = Math.round(r.unlockCost * (1 - (s.mods.unlockRegionDiscount || 0)));
     if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
@@ -1113,7 +1233,8 @@
   // ---------- finance (Phase 10) ----------
   engine.takeLoan = function (amount) {
     const s = engine.state;
-    amount = Math.round(amount);
+    amount = Math.round(Number(amount));
+    if (!Number.isFinite(amount) || amount < 1000) return { ok: false, error: 'Loan amount must be at least $1,000' };
     const debt = s.finance.loans.reduce((a, l) => a + l.remaining, 0);
     if (debt + amount > DATA.LOAN.maxDebt) return { ok: false, error: 'Debt limit reached' };
     s.money += amount;
@@ -1138,11 +1259,15 @@
     const f = s.finance;
     const salaries = s.employees.reduce((a, e) => a + e.salary, 0);
     const upkeep = s.factories.reduce((a, x) => a + x.upkeep, 0);
-    let interest = 0;
+    let interest = 0, principalPaid = 0;
+    const termMonths = Math.max(1, DATA.LOAN.termDays / 30);
     for (const l of f.loans) {
-      interest += l.remaining * (l.rate / 12);
-      const payment = l.principal / (DATA.LOAN.termDays / 30);
-      l.remaining = Math.max(0, l.remaining - payment + l.remaining * (l.rate / 12));
+      const interestCharge = Math.round(l.remaining * (l.rate / 12));
+      const principalPayment = Math.min(l.remaining, Math.round(l.principal / termMonths));
+      l.remaining = Math.max(0, l.remaining - principalPayment);
+      l.monthsLeft = Math.max(0, (l.monthsLeft || termMonths) - 1);
+      interest += interestCharge;
+      principalPaid += principalPayment;
       if (l.remaining < 1) l.remaining = 0;
     }
     f.loans = f.loans.filter(l => l.remaining > 0);
@@ -1155,7 +1280,7 @@
       tax = Math.round(f.quarterProfit * 0.19);
       f.quarterProfit = 0;
     }
-    s.money -= salaries + upkeep + interest + tax;
+    s.money -= salaries + upkeep + interest + tax + principalPaid;
     f.monthSalaries = salaries; f.monthInterest = Math.round(interest); f.monthTax = tax;
     f.history.push({
       label: `${s.time.year}-${String(s.time.month).padStart(2, '0')}`,
@@ -1163,7 +1288,7 @@
       licensing: Math.round(licensing),
       marketing: Math.round(f.monthMarketing), rnd: Math.round(f.monthRnD),
       salaries: Math.round(salaries), upkeep: Math.round(upkeep),
-      interest: Math.round(interest), tax, profit: Math.round(gross - tax)
+      interest: Math.round(interest), tax, debtPrincipal: Math.round(principalPaid), profit: Math.round(gross - tax)
     });
     if (f.history.length > 36) f.history.shift();
     if (gross - tax < 0 && s.money < salaries * 2) engine.notify('💸', 'Cash reserves are running low!', 'warn');
@@ -1315,7 +1440,8 @@
       localStorage.removeItem(SAVE_PREFIX + slot);
       return { ok: false, error: 'Corrupted save — removed' };
     }
-    const migrated = engine.migrate(data);
+    let migrated;
+    try { migrated = engine.migrate(data); } catch (e) { return { ok: false, error: 'Incompatible save data' }; }
     if (!migrated) return { ok: false, error: 'Incompatible save' };
     engine.state = migrated;
     stateSeq = 0;
@@ -1381,11 +1507,19 @@
           f.maintWarned = false;
         }
         d.warehouseExtra = d.warehouseExtra || 0;
+      },
+      7: (d) => {
+        for (const e of (d.employees || [])) e.level = e.level || 1;
+        for (const p of (d.products || [])) {
+          p.discontinued = p.discontinued || (!p.active && p.launchedDay != null);
+          p.launchedDay = p.launchedDay == null ? (p.active ? d.time.day : null) : p.launchedDay;
+        }
       }
     };
     while (v < DATA.SAVE_VERSION) {
       const step = migrations[v];
-      if (step) step(data); else break;
+      if (!step) return null;
+      step(data);
       v++;
       data.meta.version = v;
     }

@@ -51,9 +51,9 @@
   <div id="leaderboard" class="lb-panel"></div>
 
   <div class="overlay" id="overlay">
-    <h2 id="overlay-title">Game Over</h2>
-    <p id="overlay-text"></p>
-    <button class="primary" id="overlay-btn">Play again</button>
+    <h2 id="overlay-title">2048</h2>
+    <p id="overlay-text">Reach 2048. Press Start to play</p>
+    <button class="primary" id="overlay-btn">Start</button>
   </div>
 
 <script>
@@ -71,13 +71,15 @@ const colors = {
   512: '#ff7a45', 1024: '#ffa94d', 2048: '#ffd43b'
 };
 
-let grid, score, best;
+let grid, score, best, won = false, over = false;
 best = Number(localStorage.getItem('2048-best') || 0);
 bestEl.textContent = best;
 
 function reset() {
   grid = Array.from({length: 4}, () => Array(4).fill(0));
   score = 0;
+  won = false;
+  over = false;
   scoreEl.textContent = 0;
   addTile(); addTile();
   render();
@@ -118,6 +120,7 @@ function slideRow(row) {
 }
 
 function move(dir) {
+  if (over || !overlay.classList.contains('hidden')) return;
   const before = JSON.stringify(grid);
   let gained = 0;
 
@@ -139,8 +142,9 @@ function move(dir) {
   if (score > best) { best = score; bestEl.textContent = best; localStorage.setItem('2048-best', best); }
   addTile();
   render();
-  if (grid.some(row => row.includes(2048))) end('You win! 🎉', score);
-  else if (!canMove()) end('Game Over', score);
+  if (grid.some(row => row.includes(2048))) {
+    if (!won) { won = true; end('You win! 🎉', score); }
+  } else if (!canMove()) end('Game Over', score);
 }
 
 function canMove() {
@@ -154,8 +158,10 @@ function canMove() {
 }
 
 function end(title, finalScore) {
+  if (title === 'Game Over') over = true;
   overlayTitle.textContent = title;
   overlayText.textContent = 'Score: ' + finalScore;
+  overlayBtn.textContent = 'Play again';
   overlay.classList.remove('hidden');
   if (window.Leaderboard) window.Leaderboard.offer(finalScore);
 }

@@ -3,9 +3,18 @@
 
   const DATA = {};
 
-  DATA.SAVE_VERSION = 7;
+  DATA.SAVE_VERSION = 8;
 
   DATA.MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+  DATA.isLeapYear = (year) => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  DATA.daysInMonth = (year, month) => month === 2 && DATA.isLeapYear(year) ? 29 : DATA.MONTH_DAYS[month - 1];
+  DATA.absoluteDay = (year, month, day) => {
+    const priorYear = year - 1;
+    let days = year * 365 + Math.floor(priorYear / 4) - Math.floor(priorYear / 100) + Math.floor(priorYear / 400);
+    for (let m = 1; m < month; m++) days += DATA.daysInMonth(year, m);
+    return days + day - 1;
+  };
 
   DATA.SEGMENTS = {
     budget: { name: 'Budget', demandMult: 1.2, fairMult: 0.85 },
