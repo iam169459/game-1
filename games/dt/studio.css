@@ -285,6 +285,45 @@ a { color: inherit; }
 .dt-offline-card { margin: 8px 0; }
 .dt-brow { border-top: 1px solid var(--dt-border); padding-top: 10px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
+body.dt-high-contrast {
+  --dt-bg: #000000;
+  --dt-panel: #050505;
+  --dt-panel2: #111111;
+  --dt-panel3: #1d1d1d;
+  --dt-border: rgba(255, 255, 255, 0.55);
+  --dt-text: #ffffff;
+  --dt-muted: #e0e0e0;
+  --dt-grid: #555555;
+}
+body.dt-reduced-motion *, body.dt-reduced-motion *::before, body.dt-reduced-motion *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+.skip-link { position: fixed; left: 16px; top: 12px; z-index: 1000; padding: 10px 14px; border-radius: 8px; background: var(--dt-accent, #7667f6); color: #fff; font-size: 12px; font-weight: 800; text-decoration: none; transform: translateY(-160%); }
+.skip-link:focus { transform: translateY(0); outline: 3px solid #fff; }
+.dt-tutorial { position: fixed; left: 20px; bottom: 20px; z-index: 80; width: min(370px, calc(100% - 40px)); padding: 16px; border: 1px solid rgba(118, 103, 246, 0.5); border-radius: 15px; background: var(--dt-panel); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+.dt-tutorial-top { display: flex; justify-content: space-between; align-items: center; color: var(--dt-accent2); font-size: 9px; font-weight: 800; letter-spacing: 0.12em; }
+.dt-tutorial-x { border: 0; background: transparent; color: var(--dt-muted); cursor: pointer; font-size: 18px; }
+.dt-tutorial > strong { display: block; margin: 10px 0 5px; font-size: 15px; }
+.dt-tutorial p { margin: 0 0 12px; color: var(--dt-muted); font-size: 12px; }
+.dt-tutorial .dt-bar { margin-bottom: 13px; }
+.dt-next-milestone { display: flex; justify-content: space-between; align-items: center; gap: 20px; border-color: rgba(118, 103, 246, 0.4); }
+.dt-next-milestone strong { display: block; margin-top: 5px; }
+.dt-next-progress { width: min(280px, 45%); }
+.dt-next-progress .dt-bar { margin-bottom: 6px; }
+.dt-achievement.dt-unlocked { border-color: rgba(85, 217, 154, 0.35); }
+.dt-achievement-progress { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.dt-achievement-progress .dt-bar { flex: 1; }
+.dt-achievement-progress > span { white-space: nowrap; }
+.dt-community-table { display: flex; flex-direction: column; gap: 3px; }
+.dt-community-row { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--dt-border); font-size: 12px; }
+.dt-community-row:last-child { border-bottom: 0; }
+.dt-rank { color: var(--dt-muted); }
+.dt-community-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-community-design-actions { margin-top: 14px; }
+.dt-friend-add { align-items: flex-start; }
+.dt-friend-add .dt-input { margin-bottom: 0; }
+.dt-friend-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.dt-friend-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid var(--dt-border); border-radius: 999px; background: var(--dt-panel2); font-size: 11px; }
+.dt-friend-chip button { border: 0; background: transparent; color: var(--dt-muted); cursor: pointer; padding: 0; }
+
 @media (max-width: 1100px) {
   .dt-topbar { gap: 12px; padding: 12px 18px; }
   .dt-topbar-company { display: none; }
@@ -352,6 +391,9 @@ canvas.dt3d-floor { display: block; width: 100%; height: 210px; border-radius: 1
   .dt-emp { align-items: flex-start; flex-direction: column; }
   .dt-emp-side { width: 100%; }
   .dt-danger-zone { align-items: flex-start; flex-direction: column; }
+  .dt-tutorial { left: 12px; right: 12px; bottom: 12px; width: auto; }
+  .dt-next-milestone { align-items: flex-start; flex-direction: column; }
+  .dt-next-progress { width: 100%; }
   .dt-toasts { left: 12px; right: 12px; bottom: 12px; max-width: none; }
   .dt-modal-wrap { padding: 10px; }
   .dt-modal-head, .dt-modal-body, .dt-modal-foot { padding-left: 16px; padding-right: 16px; }

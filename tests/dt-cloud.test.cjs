@@ -232,7 +232,7 @@ console.log('== Phase 3/5: save validation ==');
   check('missing meta rejected', typeof validateState({ time: { year: 1, month: 1, day: 1 }, money: 1 }) === 'string');
   check('missing time rejected', typeof validateState({ meta: { version: 7 }, money: 1 }) === 'string');
   check('bad money rejected', typeof validateState({ meta: { version: 7 }, time: { year: 2025, month: 1, day: 2 }, money: 'x' }) === 'string');
-  check('future save version rejected', typeof validateState({ meta: { version: 9 }, time: { year: 2025, month: 1, day: 2 }, money: 1 }) === 'string');
+  check('future save version rejected', typeof validateState({ meta: { version: 10 }, time: { year: 2025, month: 1, day: 2 }, money: 1 }) === 'string');
   check('older save versions accepted (migration)', validateState({ meta: { version: 3 }, time: { year: 2025, month: 1, day: 2 }, money: 1 }) === null);
 }
 

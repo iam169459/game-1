@@ -8,17 +8,34 @@ A small collection of browser games — pure HTML/CSS/JS, no build step, no depe
 - **Tetris** — arrows to move/rotate, space to pause
 - **2048** — arrow keys or swipe
 - **Breakout** — mouse or arrow keys
-- **Device Tycoon** — full tech-company simulation: design devices from 8 categories with interactive native Canvas and CSS 3D previews, an animated isometric factory floor, custom processors and operating systems, production lines, hiring and promotions, a 31-node tech tree, marketing campaigns, 6 world regions, and 5 evolving AI companies. Includes draft/live/archived product lifecycles, portable JSON save import/export, leap-year calendars, and detailed cash-flow reporting. Autosave + 3 manual save slots, dark/light themes, 1×/2×/4× speed.
+- **Device Tycoon** — full tech-company simulation with native Canvas and CSS 3D previews, animated factory floors, custom chips and operating systems, production lines, hiring and promotions, research, marketing, global expansion, and evolving AI rivals. Includes guided onboarding, eight achievement badges, generation bonuses, Expert difficulty, draft/live/archived products, portable saves, accessible 3D controls, community seasons and design challenges, and installable offline support.
 - **Mining Tycoon** — idle tycoon, autosaves
 
 Scores persist locally via `localStorage`, and the four arcade games (Snake, Tetris, 2048, Breakout) have a global leaderboard.
 
-## Suggested next features
+## Expansion highlights
 
-- Achievement badges and company milestones with shareable results
-- Guided onboarding and keyboard shortcuts for the 3D studio
-- More accessibility options, including reduced motion and high-contrast themes
-- Optional multiplayer market seasons and community design challenges
+- Guided, action-driven onboarding with replay controls
+- Reduced-motion and high-contrast modes, keyboard 3D controls, and skip links
+- Achievement points, company milestones, product-generation bonuses, and Expert mode
+- Community valuation seasons, design challenges, and browser-local friend filters
+- Installable PWA with static asset offline caching; API and cloud traffic stay online-only
+- Headless Chromium smoke tests with optional screenshot capture
+
+## Further ideas
+
+- Real-time multiplayer trading and cooperative factory challenges
+- Advanced visual design editor and shareable product showcases
+
+## Verification
+
+```bash
+npm test
+npm run test:browser       # requires Chromium; set BROWSER_BIN if needed
+SCREENSHOT_DIR=/tmp/shots npm run test:browser  # optional visual captures
+```
+
+The browser harness uses a loopback-only test server and skips explicitly when no Chromium executable is available. Service workers require HTTPS or localhost.
 
 ## Backend (global leaderboards)
 

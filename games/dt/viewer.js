@@ -147,8 +147,14 @@
     try { ctx = canvas.getContext('2d'); } catch (e) { return null; }
     if (!ctx) return null;
     if (canvas._dtViewer) canvas._dtViewer.destroy();
+    canvas.setAttribute('tabindex', '0');
+    if (!canvas.hasAttribute('aria-label')) canvas.setAttribute('aria-label', 'Interactive 3D preview. Use arrow keys to orbit, plus and minus to zoom, and Home to reset.');
     design = design || {};
     const opts = Object.assign({ autoRotate: true, color: null }, options || {});
+    if (opts.reducedMotion == null) {
+      opts.reducedMotion = !!(typeof document !== 'undefined' && document.body && document.body.classList.contains('dt-reduced-motion')) || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+    if (opts.reducedMotion) opts.autoRotate = false;
     const requestFrame = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : (fn) => setTimeout(fn, 16);
     const cancelFrame = window.cancelAnimationFrame ? window.cancelAnimationFrame.bind(window) : clearTimeout;
     let rx = -0.28, ry = 0.65, rz = 0, zoom = 1, dragging = false, lastX = 0, lastY = 0, raf = null, destroyed = false;
@@ -229,7 +235,7 @@
       ctx.fillStyle = 'rgba(223,232,255,0.72)';
       ctx.font = '600 11px system-ui, sans-serif';
       ctx.fillText('DRAG TO ORBIT  ·  SCROLL TO ZOOM', 18, h - 18);
-      raf = requestFrame(animate);
+      raf = opts.reducedMotion ? null : requestFrame(animate);
     }
 
     function animate() {
@@ -251,11 +257,28 @@
       rx = Math.max(-1.25, Math.min(1.25, rx));
       lastX = e.clientX;
       lastY = e.clientY;
+      if (opts.reducedMotion) draw();
     }
     function pointerUp() { dragging = false; }
     function wheel(e) {
       e.preventDefault();
       zoom = Math.max(0.65, Math.min(1.65, zoom - e.deltaY * 0.001));
+      if (opts.reducedMotion) draw();
+    }
+
+    function keyDown(e) {
+      let handled = true;
+      if (e.key === 'ArrowLeft') ry -= 0.15;
+      else if (e.key === 'ArrowRight') ry += 0.15;
+      else if (e.key === 'ArrowUp') rx = Math.max(-1.25, rx - 0.1);
+      else if (e.key === 'ArrowDown') rx = Math.min(1.25, rx + 0.1);
+      else if (e.key === '+' || e.key === '=') zoom = Math.min(1.65, zoom + 0.1);
+      else if (e.key === '-') zoom = Math.max(0.65, zoom - 0.1);
+      else if (e.key === 'Home') { rx = -0.28; ry = 0.65; rz = 0; zoom = 1; }
+      else handled = false;
+      if (!handled) return;
+      e.preventDefault();
+      if (opts.reducedMotion) draw();
     }
 
     canvas.addEventListener('pointerdown', pointerDown);
@@ -263,6 +286,7 @@
     canvas.addEventListener('pointerup', pointerUp);
     canvas.addEventListener('pointercancel', pointerUp);
     canvas.addEventListener('wheel', wheel, { passive: false });
+    canvas.addEventListener('keydown', keyDown);
     window.addEventListener('resize', resize);
     const controller = {
       destroy() {
@@ -273,15 +297,17 @@
         canvas.removeEventListener('pointerup', pointerUp);
         canvas.removeEventListener('pointercancel', pointerUp);
         canvas.removeEventListener('wheel', wheel);
+        canvas.removeEventListener('keydown', keyDown);
         window.removeEventListener('resize', resize);
         if (canvas._dtViewer === controller) canvas._dtViewer = null;
       },
-      reset() { rx = -0.28; ry = 0.65; rz = 0; zoom = 1; },
-      rotate() { ry += Math.PI / 4; },
+      reset() { rx = -0.28; ry = 0.65; rz = 0; zoom = 1; if (opts.reducedMotion) draw(); },
+      rotate() { ry += Math.PI / 4; if (opts.reducedMotion) draw(); },
       setDesign(next) {
         design = next || {};
         const nextColor = COLORS[design.colors && design.colors[0]] || baseColor;
         faces = model(design.type || 'smartphone', nextColor);
+        if (opts.reducedMotion) draw();
       }
     };
     canvas._dtViewer = controller;
