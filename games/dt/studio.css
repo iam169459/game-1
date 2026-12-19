@@ -259,7 +259,7 @@ a { color: inherit; }
 .dt-modal-head h3 { font-size: 17px; margin: 0; }
 .dt-modal-x { background: var(--dt-panel2); border: 0; color: var(--dt-muted); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; }
 .dt-modal-body { padding: 8px 22px; }
-.dt-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; }
+.dt-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; flex-wrap: wrap; }
 .dt-logo-grid { display: flex; flex-wrap: wrap; gap: 7px; margin: 6px 0 12px; }
 .dt-logo-opt { background: var(--dt-panel2); border: 1px solid var(--dt-border); color: var(--dt-text); border-radius: 10px; padding: 9px 12px; font-size: 18px; cursor: pointer; }
 .dt-logo-opt.active { border-color: var(--dt-accent); box-shadow: 0 0 0 2px rgba(118, 103, 246, 0.22); }
