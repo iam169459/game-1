@@ -25,6 +25,7 @@ window.localStorage.clear();
 window.eval(fs.readFileSync(path.join(root, 'games/dt/data.js'), 'utf8'));
 window.eval(fs.readFileSync(path.join(root, 'games/dt/engine.js'), 'utf8'));
 window.eval(fs.readFileSync(path.join(root, 'games/dt/ui.js'), 'utf8'));
+window.eval(fs.readFileSync(path.join(root, 'games/dt/three-d.js'), 'utf8'));
 
 let failures = 0;
 const check = (name, cond, detail) => {
@@ -86,6 +87,34 @@ try {
   check('design preview shows power draw', preview && preview.innerHTML.includes('Power'));
   check('segment selector present', !!window.document.getElementById('dt-design-segment'));
   check('model & generation inputs present', !!window.document.getElementById('dt-design-model') && !!window.document.getElementById('dt-design-gen'));
+
+  const T3 = window.DT_3D;
+  check('3D module loaded', !!T3 && typeof T3.deviceHTML === 'function');
+  const devHtml = T3.deviceHTML({ key: 'test', type: 'laptop', appearance: 'gamer', colors: ['Ocean Blue'] });
+  check('3D device HTML builds a rotatable stage', devHtml.includes('dt3d-stage') && devHtml.includes('rotateY'));
+  check('3D theme reacts to appearance', T3.appearanceTheme('gamer').accent !== T3.appearanceTheme('luxury').accent);
+  const scene = window.document.getElementById('dt3d-design');
+  UI.designState.colors = ['Ocean Blue'];
+  UI.updateDesignPreview();
+  const sceneFresh = window.document.getElementById('dt3d-design');
+  check('design studio embeds 3D preview', !!scene && scene.innerHTML.includes('dt3d-scene'));
+  check('3D preview body uses selected color', !!sceneFresh && sceneFresh.innerHTML.includes('2a5ca8'));
+  const holder = window.document.createElement('div');
+  window.document.body.appendChild(holder);
+  T3.mountDevice('test2', holder, { type: 'smartphone', appearance: 'futuristic', colors: ['Rose Pink'] });
+  check('3D mount re-uses scene across re-renders', (() => {
+    const before = holder.querySelector('.dt3d-scene');
+    T3.mountDevice('test2', holder, { type: 'smartphone', appearance: 'futuristic', colors: ['Rose Pink'] });
+    return holder.querySelector('.dt3d-scene') === before;
+  })());
+  T3.recolor('test2', 'Ocean Blue');
+  check('3D recolor swaps body color', holder.innerHTML.includes('2a5ca8') && !holder.innerHTML.includes('d98ba4'));
+  holder.remove();
+
+  UI.view3DModal(s.designs[0].id);
+  check('3D view modal opens with scene', !!window.document.getElementById('dt3d-modal') && window.document.getElementById('dt3d-modal').innerHTML.includes('dt3d-scene'));
+  UI.closeModal();
+
   s.money = Math.max(s.money, 300000);
   UI.startDesign();
   check('design project started from UI', s.designProjects.some(p => p.type === 'laptop'));
@@ -96,6 +125,14 @@ try {
   check('design project completed via ticks', !!lap);
   check('completed design carries segment & power', lap && lap.segment === 'mid' && lap.power > 0, lap ? `segment ${lap.segment}, power ${lap.power}` : 'missing');
 } catch (e) { check('design studio interactions', false, e.message); }
+
+try {
+  UI.nav('factories');
+  const floors = window.document.querySelectorAll('canvas.dt3d-floor');
+  check('factory 3D floor canvases rendered', floors.length === s.factories.length && floors.length > 0, floors.length + ' floors');
+  UI.mountFactoryFloors();
+  check('factory floors mount without errors', true);
+} catch (e) { check('factory 3D floor', false, e.message); }
 
 try {
   UI.nav('chips');
