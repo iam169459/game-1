@@ -122,6 +122,7 @@
       audio.sound = !audio.sound;
       write(AUDIO_KEY, audio);
       if (!audio.sound) stopMusic();
+      else if (audio.music) startMusic();
       render();
     });
     panel.querySelector('[data-arcade-music]').addEventListener('click', () => setMusic(!audio.music));
@@ -174,7 +175,7 @@
   }
 
   function tone(frequency, duration, volume, type) {
-    if (!audio.sound && !audio.music) return;
+    if (!audio.sound) return;
     const context = getAudioContext();
     if (!context) return;
     try {
@@ -203,7 +204,7 @@
   }
 
   function startMusic() {
-    if (!audio.music || musicTimer) return;
+    if (!audio.sound || !audio.music || musicTimer) return;
     if (!getAudioContext()) return;
     const notes = [196, 246.94, 293.66, 246.94];
     const playNote = () => {
@@ -217,7 +218,7 @@
   function setMusic(enabled) {
     audio.music = !!enabled;
     write(AUDIO_KEY, audio);
-    if (audio.music) startMusic(); else stopMusic();
+    if (audio.sound && audio.music) startMusic(); else stopMusic();
     render();
   }
 

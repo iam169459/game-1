@@ -1420,7 +1420,7 @@
     const saves = E.listSaves().filter(s => s.exists);
     const logoGrid = D.LOGOS.map((l, i) => `<button class="dt-logo-opt ${i === 0 ? 'active' : ''}" data-logo="${i}" onclick="DT_UI._pickLogo(${i},this)">${l}</button>`).join('');
     const diffBtns = Object.entries(D.DIFFICULTIES).map(([k, d], i) => `<button class="dt-logo-opt ${i === 1 ? 'active' : ''}" data-diff="${k}" onclick="DT_UI._pickDiff('${k}',this)">${d.name}<div class="dt-muted dt-small">${fmtM(d.money)}</div></button>`).join('');
-    const savesHTML = saves.length ? `<label class="dt-label">Or continue</label><div class="dt-grid-2">${saves.map(sl => `<button class="dt-btn" onclick="DT_UI._loadStartup('${sl.slot}')">${sl.slot === 'auto' ? '💾 Autosave' : '💾 Slot ' + sl.slot}: ${esc(sl.meta.companyName)}</button>`).join('')}</div>` : '';
+    const savesHTML = saves.length ? `<label class="dt-label">Or continue</label><div class="dt-grid-2">${saves.map(sl => `<button class="dt-btn" onclick="DT_UI._loadStartup('${sl.slot}')">${sl.slot === 'auto' ? '💾 Autosave' : '💾 Slot ' + sl.slot}: ${esc(sl.meta ? sl.meta.companyName : 'Corrupted save')}</button>`).join('')}</div>` : '';
     UI.modal('🎮 Found your company', `
       <label class="dt-label">Company name</label>
       <input id="dt-start-name" class="dt-input" placeholder="e.g. Nova Devices" maxlength="26" value="">

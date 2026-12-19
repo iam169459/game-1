@@ -78,8 +78,19 @@ function testStudioExpansion() {
   window.close();
 }
 
+function testCorruptedStartupSave() {
+  const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://example.test/games/device-tycoon.html', runScripts: 'outside-only' });
+  const { window } = dom;
+  for (const file of ['data.js', 'engine.js', 'ui.js']) window.eval(source('games/dt/' + file));
+  window.localStorage.setItem('dtc-slot-1', '{not valid json');
+  window.DT_UI.startupModal();
+  assert.ok(window.document.getElementById('dt-modal').textContent.includes('Corrupted save'));
+  window.close();
+}
+
 try {
   testArcade();
+  testCorruptedStartupSave();
   testStudioExpansion();
   console.log('✅ Neon upgrade regression tests passed');
 } catch (error) {

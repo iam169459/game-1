@@ -131,7 +131,7 @@ function move(dir) {
 
   const rotate = g => g[0].map((_, i) => g.map(r => r[i]).reverse());
   let g = grid.map(r => r.slice());
-  const turns = {up: 1, right: 2, down: 3, left: 0}[dir];
+  const turns = {up: 3, right: 2, down: 1, left: 0}[dir];
   for (let i = 0; i < turns; i++) g = rotate(g);
   g = g.map(row => {
     const r = slideRow(row);
