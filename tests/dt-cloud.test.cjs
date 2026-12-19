@@ -224,6 +224,29 @@ console.log('== Phase 5: backups & retention ==');
   check('backup run is idempotent within its window', r2.created === 0, `created=${r2.created}`);
 }
 
+// Backup retention must never apply one player's limit to another player's company.
+{
+  const db = fakeDb();
+  const { sim, company } = makeCompany(db, { speed: 1 });
+  const other = { ...company, id: 'c-other', user_id: 'u-other', name: 'OtherCompany', slot: 1 };
+  db.tables.companies.push(other);
+  const now = Date.now();
+  for (const c of [company, other]) {
+    for (let i = 0; i < 10; i++) {
+      db.tables.backup_records.push({
+        id: c.id + '-d' + i, user_id: c.user_id, company_id: c.id, slot: 1,
+        type: 'auto_daily', name: 'daily ' + i, state: c.state, size: 10,
+        created_at: new Date(now - (i + 1) * 24 * 3600e3).toISOString(),
+      });
+    }
+  }
+  const r = await sim.retention();
+  const count = c => db.tables.backup_records.filter(b => b.company_id === c.id && b.type === 'auto_daily').length;
+  check('retention keeps 7 daily backups for the first company', count(company) === 7);
+  check('retention independently keeps 7 daily backups for another account', count(other) === 7);
+  check('retention deletes only each company excess', r.deleted === 6);
+}
+
 console.log('== Phase 3/5: save validation ==');
 {
   const good = { meta: { version: 7, savedAt: 1 }, time: { year: 2025, month: 1, day: 2 }, money: 100 };
@@ -233,6 +256,7 @@ console.log('== Phase 3/5: save validation ==');
   check('missing time rejected', typeof validateState({ meta: { version: 7 }, money: 1 }) === 'string');
   check('bad money rejected', typeof validateState({ meta: { version: 7 }, time: { year: 2025, month: 1, day: 2 }, money: 'x' }) === 'string');
   check('future save version rejected', typeof validateState({ meta: { version: 10 }, time: { year: 2025, month: 1, day: 2 }, money: 1 }) === 'string');
+  check('invalid calendar date rejected', typeof validateState({ meta: { version: 9 }, time: { year: 2025, month: 2, day: 30 }, money: 1 }) === 'string');
   check('older save versions accepted (migration)', validateState({ meta: { version: 3 }, time: { year: 2025, month: 1, day: 2 }, money: 1 }) === null);
 }
 
