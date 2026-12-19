@@ -44,10 +44,18 @@
 
   const configured = () => !!(supa.cfg && supa.cfg.url);
   const playing = () => !!(window.DT_ENGINE && window.DT_ENGINE.state && !C._booting);
-  const api = (path, body) => supa.request ? fetch(path, {
-    method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + (supa.session && supa.session.access_token) },
-    body: JSON.stringify(body || {}),
-  }).then(async r => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) })) : Promise.reject(new Error('no api'));
+  const api = async (path, body) => {
+    if (!supa.request) throw new Error('Cloud API unavailable');
+    await supa.ensureSession().catch(() => null);
+    const token = supa.session && supa.session.access_token;
+    if (!token) throw new Error('Your session expired. Please sign in again.');
+    const r = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(body || {}),
+    });
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  };
 
   function err(...args) { C.status.errors.unshift(args.join(' ')); C.status.errors = C.status.errors.slice(0, 5); C.emitChange(); }
   C.emitChange = () => { if (typeof window.DT_UI !== 'undefined' && window.DT_UI.render) window.DT_UI.render(false); };
@@ -73,6 +81,10 @@
 
   async function afterLogin() {
     try {
+      // Process any elapsed offline time before loading the cloud company.
+      // The endpoint is user-scoped and is also safe to call when nothing is due.
+      const catchup = await api('/api/sim', {});
+      if (!catchup.ok) throw new Error((catchup.data && catchup.data.message) || 'Could not process offline progress');
       const rows = await supa.rest('companies', { params: { order: 'slot' } });
       if (!rows.length && playing() && window.DT_ENGINE.state.meta && !window.DT_ENGINE.state.meta.cloudId) {
         await offerMigration(rows);
@@ -155,13 +167,19 @@
   }
   async function migrateSlots(slots) {
     let okN = 0, failN = 0;
+    const usedSlots = new Set();
     for (const slot of slots) {
       const raw = localStorage.getItem('dtc-slot-' + slot);
       if (!raw) { failN++; continue; }
       let state;
       try { state = JSON.parse(raw); } catch { failN++; continue; }
       if (!state || !state.meta || !state.time || typeof state.money !== 'number' || (state.meta.version || 0) > window.DT_DATA.SAVE_VERSION) { failN++; continue; }
-      const useSlot = slot === 'auto' ? 1 : Number(slot);
+      // The browser has three manual slots plus an autosave slot, while cloud
+      // companies are limited to three slots. Map autosave to the first free
+      // slot instead of blindly colliding with manual slot 1.
+      let useSlot = slot === 'auto' ? [1, 2, 3].find(n => !usedSlots.has(n)) : Number(slot);
+      if (![1, 2, 3].includes(useSlot) || usedSlots.has(useSlot)) { failN++; continue; }
+      usedSlots.add(useSlot);
       try {
         const name = (state.meta.companyName || 'Slot ' + useSlot).slice(0, 60);
         const created = await supa.rest('companies', {
@@ -189,16 +207,26 @@
   C.pushSave = async function (reason) {
     if (!configured() || !C.user || !playing() || C._booting) return;
     if (!C.row) return playCompany(null);
+    await supa.ensureSession().catch(() => null);
+    if (!supa.session || !supa.session.access_token) throw new Error('Session expired; sign in again to sync.');
     const E = window.DT_ENGINE;
     const state = JSON.parse(JSON.stringify(E.state));
     state.meta = state.meta || {};
+    const savedAt = new Date().toISOString();
     state.meta.version = window.DT_DATA.SAVE_VERSION; state.meta.savedAt = Date.now();
     C.status.syncing = true; C.emitChange();
     try {
       const updated = await supa.rest('companies', {
         method: 'PATCH', prefer: 'return=representation',
         params: { id: 'eq.' + C.row.id, version: 'eq.' + C.row.version },
-        body: { state, version: C.row.version + 1, abs_day: absDayOf(state), speed: state.time.speed || 1, paused: !!state.time.paused, updated_at: new Date().toISOString() },
+        // The state snapshot and simulation frontier must move together. Otherwise
+        // the worker can replay days already simulated in this browser.
+        body: {
+          state, version: C.row.version + 1, abs_day: absDayOf(state),
+          speed: state.time.speed || 1, paused: !!state.time.paused,
+          last_sim_at: savedAt, active_until: new Date(Date.now() + 180e3).toISOString(),
+          updated_at: savedAt
+        },
       });
       if (updated && updated.length) {
         C.row = updated[0];
@@ -230,11 +258,22 @@
 
   async function overwriteCloud(localState) {
     try {
-      await api('/api/backup', { action: 'create', companyId: C.row.id, name: `Safety copy before overwrite (${new Date().toLocaleString()})`, type: 'pre_restore' });
+      const safety = await api('/api/backup', {
+        action: 'create', companyId: C.row.id,
+        name: `Safety copy before overwrite (${new Date().toLocaleString()})`,
+        type: 'pre_restore'
+      });
+      if (!safety.ok) throw new Error('Could not create the safety backup; cloud copy was not overwritten.');
+      const savedAt = new Date().toISOString();
       const updated = await supa.rest('companies', {
         method: 'PATCH', prefer: 'return=representation',
-        params: { id: 'eq.' + C.row.id },
-        body: { state: localState, version: C.row.version + 1, abs_day: absDayOf(localState), speed: localState.time.speed || 1, paused: !!localState.time.paused, updated_at: new Date().toISOString() },
+        params: { id: 'eq.' + C.row.id, version: 'eq.' + C.row.version },
+        body: {
+          state: localState, version: C.row.version + 1, abs_day: absDayOf(localState),
+          speed: localState.time.speed || 1, paused: !!localState.time.paused,
+          last_sim_at: savedAt, active_until: new Date(Date.now() + 180e3).toISOString(),
+          updated_at: savedAt
+        },
       });
       if (updated && updated.length) { C.row = updated[0]; C.status.lastSave = new Date().toISOString(); toast('☁️', 'Cloud updated (old copy kept as backup)', 'success'); }
     } catch (e) { err('Overwrite failed: ' + e.message); }
@@ -251,18 +290,13 @@
   async function heartbeat() {
     if (!C.user || C._booting) return;
     try {
-      if (playing()) {
-        const E = window.DT_ENGINE;
-        if (!C.row) return;
-        const rows = await supa.rest('companies', {
-          method: 'PATCH', prefer: 'return=representation',
-          params: { id: 'eq.' + C.row.id },
-          body: { active_until: new Date(Date.now() + 3 * 60e3).toISOString(), speed: E.state.time.speed || 1, paused: !!E.state.time.paused },
-        });
-        if (rows && rows.length) {
-          C.row = rows[0];
-          C.status.lastSim = rows[0].last_sim_at;
-        }
+      await supa.ensureSession().catch(() => null);
+      if (!supa.session || !supa.session.access_token) return;
+      if (playing() && C.row) {
+        // A heartbeat is also a durable snapshot. It advances last_sim_at with
+        // exactly the state the worker will resume from when this tab disappears.
+        await C.pushSave('heartbeat');
+        C.status.lastSim = C.row && C.row.last_sim_at;
       } else {
         const rows = await supa.rest('companies', { params: { order: 'updated_at.desc', limit: '10' } });
         if (rows.length) C.status.lastSim = rows[0].last_sim_at;
@@ -368,9 +402,22 @@
   }
 
   C.logout = async function () {
+    // Commit the latest live state before ending the session.
+    if (C.user && playing() && C.row) {
+      try {
+        await C.pushSave('logout');
+        if (C.row) {
+          await supa.rest('companies', {
+            method: 'PATCH',
+            params: { id: 'eq.' + C.row.id, version: 'eq.' + C.row.version },
+            body: { active_until: new Date().toISOString() },
+          });
+        }
+      } catch (e) { err('Could not finish cloud save before logout: ' + e.message); }
+    }
     await supa.logout('local');
     C.user = null; C.row = null;
-    toast('☁️', 'Signed out — the game continues locally and in the cloud', 'success');
+    toast('☁️', 'Signed out — your last cloud save is preserved', 'success');
     C.emitChange();
   };
 
@@ -420,9 +467,17 @@
   };
 
   C.createBackup = async function () {
+    if (!C.user) return toast('⚠️', 'Sign in to create cloud backups', 'warn');
     if (!C.row) return toast('⚠️', 'No cloud company yet', 'warn');
-    const r = await api('/api/backup', { action: 'create', companyId: C.row.id, name: `${(window.DT_ENGINE.state.meta.companyName || 'Company')} — manual save`, type: 'manual' });
-    toast(r.ok ? '💾' : '⚠️', r.ok ? 'Backup created' : 'Backup failed', r.ok ? 'success' : 'warn');
+    // Snapshot the live in-memory game first so a manual backup is not stale.
+    await C.pushSave('manual-backup');
+    if (!C.row) return toast('⚠️', 'Cloud save is not available', 'warn');
+    const r = await api('/api/backup', {
+      action: 'create', companyId: C.row.id,
+      name: `${(window.DT_ENGINE.state.meta.companyName || 'Company')} — manual save`,
+      type: 'manual'
+    });
+    toast(r.ok ? '💾' : '⚠️', r.ok ? 'Backup created' : ((r.data && r.data.message) || 'Backup failed'), r.ok ? 'success' : 'warn');
     C.emitChange();
   };
 

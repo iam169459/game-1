@@ -28,25 +28,37 @@ See `.env.example` for the exact list. Summary:
 
 Redeploy after adding variables.
 
-## 3. Scheduled simulation (Vercel Cron)
+## 3. Always-on simulation worker (required for continuous progression)
 
-`vercel.json` defines one Hobby-compatible cron:
-- `0 3 * * *` → `/api/sim?mode=backup` — advances all due companies **and** runs the
-  daily automatic backups + retention (last 7 daily / 4 weekly / 3 monthly; weekly on
-  Sundays, monthly on the 1st).
+Vercel Functions are request-driven and do not stay alive as a permanent process.
+The included `worker/` service polls the authenticated simulation endpoint and must be
+deployed separately as a persistent background worker for near-continuous progression.
 
-Simulation catch-up is lazy, capped at 120 game days per run, and the remainder is
-owed — never discarded — so **no game time is lost** and nothing is processed twice,
-no matter how rarely the cron fires.
+1. Deploy this repository as a Background Worker on Render, Railway, Fly.io, or a VPS.
+2. Set its start command to `npm run worker`.
+3. Set `SIMULATION_API_URL=https://YOUR-VERCEL-DOMAIN/api/sim`.
+4. Set `CRON_SECRET` to the same strong secret configured in Vercel.
+5. Enable automatic restart on failure and monitor the worker logs.
 
-> **More frequent ticks:** Vercel's Hobby plan only allows cron jobs once per day.
-> On the Pro plan, add `{ "path": "/api/sim", "schedule": "*/10 * * * *" }` to
-> `crons` for near-real-time progression. On any plan you can use an external
-> scheduler (e.g. cron-job.org / Upstash QStash) hitting
-> `POST /api/sim?key=<CRON_SECRET>` every 5–10 minutes — the config above stays
-> correct either way.
+See [worker/README.md](worker/README.md) for complete environment-variable and container
+instructions. The worker uses bounded batches and retries; missed simulation time remains
+owed and is resumed, rather than silently discarded.
 
-## 4. How simulation correctness works
+## 4. Scheduled backups (Vercel Cron fallback)
+
+`vercel.json` retains one daily cron:
+- `0 3 * * *` → `/api/sim?mode=backup` — runs daily backup creation and retention
+  (last 7 daily / 4 weekly / 3 monthly; weekly on Sundays, monthly on the 1st).
+
+The persistent worker also calls this idempotent mode while active. Vercel Cron is a
+fallback for scheduled backups, not a replacement for the persistent worker. Without
+the worker, offline progress is eventually caught up on the next scheduled run or the
+next player login, but it is not continuously processed.
+
+Each API pass is capped at 120 game days per company. The remainder stays due and is
+processed by subsequent worker runs or on-demand catch-up.
+
+## 5. How simulation correctness works
 
 - Each company row stores full game state, `speed`, `paused`, `last_sim_at` (server
   time) and `abs_day` (absolute game-day counter). 1 game day = 1600 ms ÷ speed.
@@ -56,13 +68,13 @@ no matter how rarely the cron fires.
   race it is discarded (identical work) or resolved by the player (conflict modal:
   load cloud copy / overwrite with an automatic safety backup).
 
-## 5. Local development
+## 6. Local development
 
 `npm start` runs the Express server. Cloud features activate automatically when
 `SUPABASE_URL` + `SUPABASE_ANON_KEY` are provided to `/api/config.js`; without them
 the game runs in local mode (localStorage only), exactly as before.
 
-## 6. Verify the deployment
+## 7. Verify the deployment
 
 - `GET /api/sim` → `{"ok":true,...}` (health).
 - Sign up in-game → check email → sign in → Settings/Cloud page shows your account.
@@ -70,7 +82,7 @@ the game runs in local mode (localStorage only), exactly as before.
   progress report should show real production/sales/finance deltas.
 - Admin: with your email in `ADMIN_EMAILS`, the Cloud page shows the monitoring panel.
 
-## 7. PWA and offline behavior
+## 8. PWA and offline behavior
 
 - `manifest.webmanifest` and `icons/` provide install metadata and home-screen icons.
 - `sw.js` precaches only static HTML, CSS, JavaScript, and icons. `/api/` requests are never cached, so leaderboard, authentication, backup, and cloud simulation traffic always uses the network.

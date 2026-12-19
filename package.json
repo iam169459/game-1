@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node tests/dt-engine.test.cjs && node tests/studio-regression.test.cjs && node tests/dt-ui.test.cjs && node tests/dt-cloud.test.cjs && node tests/viewer-regression.test.cjs && node tests/arcade-regression.test.cjs && node tests/expansion-regression.test.cjs && node tests/extras-ui-regression.test.cjs && node tests/full-studio-smoke.test.cjs && node tests/auth-regression.test.cjs && node tests/theme-regression.test.cjs && node tests/pwa-regression.test.cjs",
-    "test:browser": "node tests/browser-smoke.cjs"
+    "test:browser": "node tests/browser-smoke.cjs",
+    "worker": "node worker/worker.js"
   },
   "dependencies": {
     "express": "^4.21.2"
