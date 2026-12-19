@@ -167,13 +167,19 @@
   }
   async function migrateSlots(slots) {
     let okN = 0, failN = 0;
+    const usedSlots = new Set();
     for (const slot of slots) {
       const raw = localStorage.getItem('dtc-slot-' + slot);
       if (!raw) { failN++; continue; }
       let state;
       try { state = JSON.parse(raw); } catch { failN++; continue; }
       if (!state || !state.meta || !state.time || typeof state.money !== 'number' || (state.meta.version || 0) > window.DT_DATA.SAVE_VERSION) { failN++; continue; }
-      const useSlot = slot === 'auto' ? 1 : Number(slot);
+      // The browser has three manual slots plus an autosave slot, while cloud
+      // companies are limited to three slots. Map autosave to the first free
+      // slot instead of blindly colliding with manual slot 1.
+      let useSlot = slot === 'auto' ? [1, 2, 3].find(n => !usedSlots.has(n)) : Number(slot);
+      if (![1, 2, 3].includes(useSlot) || usedSlots.has(useSlot)) { failN++; continue; }
+      usedSlots.add(useSlot);
       try {
         const name = (state.meta.companyName || 'Slot ' + useSlot).slice(0, 60);
         const created = await supa.rest('companies', {
@@ -461,9 +467,17 @@
   };
 
   C.createBackup = async function () {
+    if (!C.user) return toast('⚠️', 'Sign in to create cloud backups', 'warn');
     if (!C.row) return toast('⚠️', 'No cloud company yet', 'warn');
-    const r = await api('/api/backup', { action: 'create', companyId: C.row.id, name: `${(window.DT_ENGINE.state.meta.companyName || 'Company')} — manual save`, type: 'manual' });
-    toast(r.ok ? '💾' : '⚠️', r.ok ? 'Backup created' : 'Backup failed', r.ok ? 'success' : 'warn');
+    // Snapshot the live in-memory game first so a manual backup is not stale.
+    await C.pushSave('manual-backup');
+    if (!C.row) return toast('⚠️', 'Cloud save is not available', 'warn');
+    const r = await api('/api/backup', {
+      action: 'create', companyId: C.row.id,
+      name: `${(window.DT_ENGINE.state.meta.companyName || 'Company')} — manual save`,
+      type: 'manual'
+    });
+    toast(r.ok ? '💾' : '⚠️', r.ok ? 'Backup created' : ((r.data && r.data.message) || 'Backup failed'), r.ok ? 'success' : 'warn');
     C.emitChange();
   };
 
