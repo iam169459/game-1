@@ -114,7 +114,23 @@
       box({ w: 74, h: 58, d: 30, y: 24, face: `background:${body};border:1px solid ${th.edge};box-shadow:${th.glow}` }) +
       face('dt3d-dot', 40, 22, `background:${th.screen};border-radius:8px`, `translate3d(0,24px,15.5px)`) +
       box({ w: 20, h: 26, d: 20, x: -26, y: -32, rx: -14, face: `background:${body};border:1px solid ${th.edge}` }) +
-      box({ w: 20, h: 26, d: 20, x: 26, y: -32, rx: 14, face: `background:${body};border:1px solid ${th.edge}` })
+      box({ w: 20, h: 26, d: 20, x: 26, y: -32, rx: 14, face: `background:${body};border:1px solid ${th.edge}` }),
+    vr: (th, body) =>
+      box({ w: 154, h: 82, d: 48, face: `background:${body};border:1px solid ${th.edge};box-shadow:${th.glow}` }) +
+      face('dt3d-screen', 122, 52, `background:${th.screen};border-radius:10px`, `translateZ(25px)`) +
+      box({ w: 28, h: 70, d: 24, x: -91, face: `background:${body};border:1px solid ${th.edge}` }) +
+      box({ w: 28, h: 70, d: 24, x: 91, face: `background:${body};border:1px solid ${th.edge}` }) +
+      face('dt3d-dot', 18, 8, `background:${th.accent};border-radius:50%`, `translate3d(0,-30px,25px)`),
+    drone: (th, body) =>
+      box({ w: 116, h: 24, d: 72, face: `background:${body};border:1px solid ${th.edge};box-shadow:${th.glow}` }) +
+      box({ w: 116, h: 8, d: 12, y: -24, face: `background:${body}` }) +
+      box({ w: 12, h: 8, d: 116, face: `background:${body}` }) +
+      box({ w: 30, h: 8, d: 30, x: -58, y: -24, face: `background:${th.accent};border-radius:50%` }) +
+      box({ w: 30, h: 8, d: 30, x: 58, y: -24, face: `background:${th.accent};border-radius:50%` }) +
+      box({ w: 30, h: 8, d: 30, x: -58, y: 24, face: `background:${th.accent};border-radius:50%` }) +
+      box({ w: 30, h: 8, d: 30, x: 58, y: 24, face: `background:${th.accent};border-radius:50%` }) +
+      box({ w: 26, h: 22, d: 26, y: 26, face: `background:${body};border:1px solid ${th.edge}` }) +
+      face('dt3d-dot', 14, 14, `background:${th.screen};border-radius:50%`, `translate3d(0,26px,14px)`)
   };
 
   // HTML for a device scene. opts = { type, appearance, colors, key }

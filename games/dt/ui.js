@@ -358,10 +358,16 @@
     const activeProjects = s.research.active.length + s.chipProjects.length + s.osProjects.length;
     const lastFin = s.finance.history[s.finance.history.length - 1];
     const spotlight = s.designs[s.designs.length - 1] || { type: 'smartphone', name: 'Nova X1', colors: ['Ocean Blue'], appearance: 'futuristic' };
+    const nextMilestone = E.achievementProgress().find(item => !item.unlocked);
+    const tutorialActive = !!(window.DT_ONBOARDING && window.DT_ONBOARDING.active);
     return `
       <div class="dt-welcome dt-card">
         <div><div class="dt-eyebrow">${tier.icon} ${tier.name.toUpperCase()}</div><h2>Welcome back, ${esc(s.meta.companyName)}.</h2><p>Turn bold ideas into a global technology company.</p></div>
         <div class="dt-actions"><button class="dt-btn dt-btn-primary" onclick="DT_UI.nav('design')">✏️ Design a device</button><button class="dt-btn" onclick="DT_UI.nav('finance')">View finances</button></div>
+      </div>
+      <div class="dt-card dt-dashboard-onboarding">
+        <div><div class="dt-eyebrow">${tutorialActive ? 'GUIDED START' : 'NEXT MILESTONE'}</div><strong>${tutorialActive ? 'Keep building your company' : nextMilestone ? `${nextMilestone.icon} ${esc(nextMilestone.name)}` : 'All milestones unlocked'}</strong><p class="dt-muted dt-small">${tutorialActive ? 'Your next company action is ready.' : nextMilestone ? esc(nextMilestone.description) : 'You have completed every company milestone.'}</p>${!tutorialActive && nextMilestone ? `<div class="dt-next-progress">${bar(nextMilestone.current / nextMilestone.target * 100)}<span class="dt-muted dt-small">${nextMilestone.current.toLocaleString()} / ${nextMilestone.target.toLocaleString()}</span></div>` : ''}</div>
+        <div class="dt-actions">${window.DT_ONBOARDING ? `<button class="dt-btn dt-btn-primary" onclick="DT_ONBOARDING.${tutorialActive ? 'go' : 'start(true)'}">${tutorialActive ? 'Continue tutorial' : 'Replay tutorial'}</button>` : ''}<button class="dt-btn" onclick="DT_UI.nav('achievements')">View milestones</button></div>
       </div>
       <div class="dt-cards">
         ${statCard('Cash on hand', fmtM(s.money), lastFin ? `Last month profit: ${fmtM(lastFin.profit)}` : 'Build your first product', 'dt-stat-accent')}
@@ -970,11 +976,13 @@
       const upCost = Math.round(120000 * region.factoryCostMult * (1 + 0.5 * (f.upgrades || 0)));
       const repCost = Math.max(10000, Math.round((1 - f.efficiency) * 100000 * region.factoryCostMult));
       const qcCost = Math.round(60000 * ((f.qc || 0) + 1) * region.factoryCostMult);
+      const layout = D.FACTORY_LAYOUTS[f.layout || 'balanced'] || D.FACTORY_LAYOUTS.balanced;
+      const layoutOpts = Object.entries(D.FACTORY_LAYOUTS).map(([id, item]) => `<option value="${id}" ${ (f.layout || 'balanced') === id ? 'selected' : ''}>${esc(item.name)}</option>`).join('');
       return `<div class="dt-card">
         <canvas class="dt3d-floor" id="dt3d-floor-${f.id}"></canvas>
-        <div class="dt-row"><div><strong>🏭 ${esc(f.name)}</strong><div class="dt-muted dt-small">${esc(region.name)} · ${f.lines} lines · ${f.unitsPerLine} u/line · efficiency ${Math.round(f.efficiency * 100)}% · defect ${(E.defectRate(f) * 100).toFixed(1)}% · QC level ${f.qc || 0}/3 · upkeep ${fmtM(f.upkeep)}/mo</div></div>
+        <div class="dt-row"><div><strong>🏭 ${esc(f.name)}</strong><div class="dt-muted dt-small">${esc(region.name)} · ${layout.name} layout · ${f.lines} lines · ${f.unitsPerLine} u/line · efficiency ${Math.round(f.efficiency * 100)}% · defect ${(E.defectRate(f) * 100).toFixed(1)}% · QC level ${f.qc || 0}/3 · upkeep ${fmtM(f.upkeep)}/mo</div></div>
         <button class="dt-btn" onclick="DT_UI.addLine('${f.id}')">+ Line (${fmtM(60000 * region.factoryCostMult)})</button></div>
-        <div class="dt-specs"><span>👷 Workers ${workers.length} (need ${f.lines * 4}+)</span><span>📦 Jobs ${f.jobs.length}/${f.lines}</span></div>
+        <div class="dt-specs"><span>👷 Workers ${workers.length} (need ${f.lines * 4}+)</span><span>📦 Jobs ${f.jobs.length}/${f.lines}</span><span>⚙️ <select class="dt-input" style="max-width:150px" aria-label="Factory layout" onchange="DT_UI.setFactoryLayout('${f.id}',this.value)">${layoutOpts}</select></span></div>
         <div class="dt-row" style="flex-wrap:wrap;gap:.5rem">
           <button class="dt-btn" onclick="DT_UI.upgradeFactory('${f.id}')" ${(f.upgrades || 0) >= 5 ? 'disabled' : ''}>⚡ Upgrade (${fmtM(upCost)})</button>
           <button class="dt-btn" onclick="DT_UI.repairFactory('${f.id}')" ${f.efficiency >= 0.99 ? 'disabled' : ''}>🔧 Repair (${fmtM(repCost)})</button>
@@ -1010,6 +1018,12 @@
         <table class="dt-table"><thead><tr><th>Component</th><th>Category</th><th>Qty</th><th>Value</th></tr></thead><tbody>${inv || '<tr><td colspan="4" class="dt-muted">Empty</td></tr>'}</tbody></table></div>`;
   };
 
+  UI.setFactoryLayout = function (factoryId, layoutId) {
+    const r = E.setFactoryLayout(factoryId, layoutId);
+    if (!r.ok) UI.toast('⚠️', r.error, 'warn');
+    UI.render(true);
+  };
+
   UI.upgradeFactory = function (factoryId) {
     const r = E.upgradeFactory(factoryId);
     if (!r.ok) UI.toast('⚠️', r.error, 'warn');
@@ -1036,6 +1050,7 @@
 
   UI.buildFactoryModal = function () {
     const s = E.state;
+    const layoutOpts = Object.entries(D.FACTORY_LAYOUTS).map(([id, item]) => `<option value="${id}" ${id === 'balanced' ? 'selected' : ''}>${esc(item.name)} — ${esc(item.description)}</option>`).join('');
     const regionOpts = s.regionsUnlocked.map(rid => {
       const r = D.REGIONS.find(x => x.id === rid);
       return `<option value="${rid}">${esc(r.name)} (build cost ×${r.factoryCostMult}, wages ×${r.wage})</option>`;
@@ -1043,12 +1058,13 @@
     UI.modal('Build factory', `
       <label class="dt-label">Factory name</label><input id="dt-fac-name" class="dt-input" value="${esc(s.meta.companyName.split(' ')[0])} Works" maxlength="24">
       <label class="dt-label">Location</label><select id="dt-fac-region" class="dt-input">${regionOpts}</select>
+      <label class="dt-label">Factory layout</label><select id="dt-fac-layout" class="dt-input">${layoutOpts}</select>
       <label class="dt-label">Production lines: <span id="dt-fac-lines-v">2</span></label>
       <input id="dt-fac-lines" type="range" min="1" max="6" value="2" class="dt-range" oninput="DT_UI.$('dt-fac-lines-v').textContent=this.value">`,
       [{ label: 'Cancel' }, {
         label: '🏗️ Build', primary: true, onClick: (wrap) => {
           const name = wrap.querySelector('#dt-fac-name').value.trim() || 'Factory';
-          const r = E.buildFactory(wrap.querySelector('#dt-fac-region').value, name, Number(wrap.querySelector('#dt-fac-lines').value));
+          const r = E.buildFactory(wrap.querySelector('#dt-fac-region').value, name, Number(wrap.querySelector('#dt-fac-lines').value), wrap.querySelector('#dt-fac-layout').value);
           if (!r.ok) UI.toast('⚠️', r.error, 'warn');
           closeModal(); UI.render(true);
         }
@@ -1185,6 +1201,7 @@
         <div>${sectionTitle('Competitors')}
           <div class="dt-card">${s.competitors.map(c => `<div class="dt-row-mini"><span><span class="dt-dot" style="background:${c.color}"></span> ${esc(c.name)}</span><span class="dt-muted dt-small">tech ${c.techLevel.toFixed(2)} · focus ${D.DEVICE_TYPES[c.focus].name}</span></div>`).join('')}</div>
           ${sectionTitle('Events & trends')}${ev || '<div class="dt-card"><p class="dt-muted">Market is calm. Events trigger randomly — holidays boost Q4 sales.</p></div>'}
+          <div class="dt-card"><p class="dt-muted dt-small">Market events experienced: <strong>${s.totals.marketEvents || 0}</strong></p></div>
           <div class="dt-card"><p class="dt-muted dt-small">Tip: value = perf×45% + quality×30% + appeal×25%. Price against the fair value to win share; undercutting competitors raises your pull.</p></div>
         </div>
       </div>`;
@@ -1278,6 +1295,7 @@
         ${sl.exists ? `<button class="dt-btn" onclick="DT_UI.loadSlot('${sl.slot}')">Load</button><button class="dt-btn" onclick="DT_UI.deleteSlot('${sl.slot}')">Delete</button>` : ''}
       </div></div>`).join('');
     const logos = D.LOGOS.map((l, i) => `<button class="dt-logo-opt ${s.meta.logo === i ? 'active' : ''}" onclick="DT_UI.setLogo(${i})">${l}</button>`).join('');
+    const diagnostics = window.ArcadeErrors ? window.ArcadeErrors.list().slice(0, 5) : [];
     return `
       <div class="dt-settings-grid">
         <div>
@@ -1304,10 +1322,20 @@
           ${sectionTitle('Save slots')}
           ${saves}
           <p class="dt-muted dt-small">Autosave runs every 15 in-game days into the autosave slot. Saves include version metadata and are validated + migrated on load.</p>
+          ${sectionTitle('Browser diagnostics')}
+          <div class="dt-card"><p class="dt-muted dt-small">Recent browser errors are stored only on this device. No error report is sent automatically.</p>
+            ${diagnostics.length ? diagnostics.map(event => `<div class="dt-row-mini"><span>${esc(event.kind)} · ${esc(event.message)}</span><span class="dt-muted dt-small">${esc(event.source)}</span></div>`).join('') : '<p class="dt-muted">No browser errors recorded.</p>'}
+            <button class="dt-btn" onclick="DT_UI.clearDiagnostics()">Clear diagnostics</button>
+          </div>
         </div>
       </div>
       ${sectionTitle('Danger zone')}
       <div class="dt-card dt-danger-zone"><div><strong>Reset company</strong><p class="dt-muted dt-small">Delete all local saves and start a new company.</p></div><button class="dt-btn dt-btn-danger" onclick="DT_UI.resetGame()">🗑️ Delete all data & restart</button></div>`;
+  };
+
+  UI.clearDiagnostics = function () {
+    if (window.ArcadeErrors) window.ArcadeErrors.clear();
+    UI.render(true);
   };
 
   UI.exportSave = function () {

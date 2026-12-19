@@ -5,10 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <meta name="description" content="Mining Tycoon — dig from dirt to the Void Rift and automate your mine" />
+  <script src="/error-monitor.js"></script>
   <meta name="theme-color" content="#0f1220" />
   <title>Mining Tycoon</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="../style.css?v=2" />
+  <link rel="stylesheet" href="arcade.css" />
   <link rel="stylesheet" href="mining.css?v=2" />
 </head>
 <body>
@@ -34,6 +36,7 @@
     </p>
   </div>
 
+<script src="arcade.js"></script>
 <script>
 const moneyEl = document.getElementById('money');
 const oreEl = document.getElementById('ore');
@@ -173,6 +176,7 @@ function update() {
   depthLabel.textContent = 'Depth ' + (depths.indexOf(d) + 1) + ' — ' + d.name;
   depthFill.style.width = nd ? Math.min(100, ((state.dug - d.need) / (nd.need - d.need)) * 100) + '%' : '100%';
   oreValueEl.textContent = '$' + orePrice().toFixed(2) + ' per ore · ' + fmtNum(orePerSec()) + ' ore/s';
+  if (window.Arcade) window.Arcade.score(state.dug);
   sellBtn.disabled = state.ore < 1;
   shopEl.querySelectorAll('button').forEach(b => {
     const item = (b.dataset.kind === 'pick' ? hires : crews).find(i => i.id === b.dataset.id);
@@ -194,6 +198,7 @@ mineBtn.addEventListener('click', e => {
   const got = perClick();
   state.ore += got;
   state.dug += got;
+  if (window.Arcade) window.Arcade.play('score');
   pop('+' + fmtNum(got) + ' ore', e.clientX, e.clientY);
   update();
 });
@@ -202,6 +207,7 @@ sellBtn.addEventListener('click', e => {
   const value = state.ore * orePrice();
   if (state.ore <= 0) return;
   state.money += value;
+  if (window.Arcade) window.Arcade.play('win');
   pop('Sold for ' + fmtMoney(value), e.clientX, e.clientY);
   state.ore = 0;
   save();
@@ -244,6 +250,7 @@ setInterval(save, 5000);
 
 load();
 renderShop();
+if (window.Arcade) window.Arcade.init('mining');
 update();
 </script>
   <script src="../theme.js"></script>

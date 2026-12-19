@@ -62,7 +62,7 @@
       notifications: [],
       achievements: {},
       achievementPoints: 0,
-      totals: { unitsSold: 0, revenue: 0, designsMade: 0 }
+      totals: { unitsSold: 0, revenue: 0, designsMade: 0, marketEvents: 0 }
     };
     engine.state = s;
     engine.rollCandidates();
@@ -1108,18 +1108,40 @@
   };
 
   // ---------- factories (Phase 5) ----------
-  engine.buildFactory = function (regionId, name, lines) {
+  engine.buildFactory = function (regionId, name, lines, layoutId) {
     const s = engine.state;
     const region = DATA.REGIONS.find(r => r.id === regionId);
+    const layoutKey = DATA.FACTORY_LAYOUTS[layoutId] ? layoutId : 'balanced';
+    const layout = DATA.FACTORY_LAYOUTS[layoutKey];
     lines = Math.round(Number(lines));
     if (!Number.isFinite(lines) || lines < 1 || lines > 6) return { ok: false, error: 'Lines must be between 1 and 6' };
     if (!region) return { ok: false, error: 'No region' };
     if (!s.regionsUnlocked.includes(regionId)) return { ok: false, error: 'Region not unlocked' };
-    const cost = Math.round((180000 + lines * 60000) * region.factoryCostMult);
+    const cost = Math.round((180000 + lines * 60000) * region.factoryCostMult * layout.costMult);
     if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
     s.money -= cost;
-    s.factories.push({ id: uid('fac'), name, region: regionId, lines, unitsPerLine: 220, efficiency: 1, upkeep: Math.round(cost * 0.008), jobs: [], upgrades: 0, qc: 0 });
+    s.factories.push({ id: uid('fac'), name, region: regionId, lines, layout: layoutKey, unitsPerLine: Math.round(220 * layout.unitsMult), efficiency: 1, upkeep: Math.round(cost * 0.008 * layout.upkeepMult), jobs: [], upgrades: 0, qc: 0 });
     engine.notify('🏭', `${name} built in ${region.name} ($${cost.toLocaleString()})`, 'success');
+    return { ok: true };
+  };
+
+  engine.setFactoryLayout = function (factoryId, layoutId) {
+    const s = engine.state;
+    const f = s.factories.find(item => item.id === factoryId);
+    if (!f) return { ok: false, error: 'Factory not found.' };
+    const next = DATA.FACTORY_LAYOUTS[layoutId];
+    if (!next) return { ok: false, error: 'Unknown factory layout.' };
+    if ((f.layout || 'balanced') === layoutId) return { ok: false, error: 'Factory already uses this layout.' };
+    const current = DATA.FACTORY_LAYOUTS[f.layout || 'balanced'];
+    const region = DATA.REGIONS.find(r => r.id === f.region);
+    const cost = Math.round(50000 * (region ? region.factoryCostMult : 1));
+    if (s.money < cost) return { ok: false, error: 'Not enough cash to retool this factory.' };
+    const baseUnits = 220 + (f.upgrades || 0) * 80;
+    s.money -= cost;
+    f.layout = layoutId;
+    f.unitsPerLine = Math.round(baseUnits * next.unitsMult);
+    f.upkeep = Math.max(0, Math.round(f.upkeep * next.upkeepMult / current.upkeepMult));
+    engine.notify('🏭', `${f.name}: retooled to ${next.name} layout ($${cost.toLocaleString()})`, 'success');
     return { ok: true };
   };
 
@@ -1133,7 +1155,8 @@
     if (s.money < cost) return { ok: false, error: `Not enough money ($${cost.toLocaleString()})` };
     s.money -= cost;
     f.upgrades = (f.upgrades || 0) + 1;
-    f.unitsPerLine += 80;
+    const layout = DATA.FACTORY_LAYOUTS[f.layout || 'balanced'];
+    f.unitsPerLine += Math.round(80 * layout.unitsMult);
     f.upkeep += Math.round(cost * 0.008);
     engine.notify('🏭', `${f.name}: upgraded to +${f.unitsPerLine} u/line ($${cost.toLocaleString()})`, 'success');
     return { ok: true };
@@ -1239,6 +1262,17 @@
   };
 
   // ---------- events (Phase 8) ----------
+  engine.triggerMarketEvent = function (eventId) {
+    const ev = DATA.EVENTS.find(item => item.id === eventId);
+    if (!ev) return { ok: false, error: 'Unknown market event.' };
+    const s = engine.state;
+    s.marketEvent = { ...ev, daysLeft: ev.days };
+    s.totals.marketEvents = (s.totals.marketEvents || 0) + 1;
+    engine.notify(ev.id === 'recession' || ev.id === 'shortage' || ev.id === 'trade_war' ? '📉' : '📈', `${ev.name}: ${ev.text}`, ev.playerBoost || ev.mult > 1 ? 'success' : 'warn');
+    engine.checkAchievements();
+    return { ok: true };
+  };
+
   engine.tickEvents = function () {
     const s = engine.state;
     if (s.marketEvent) {
@@ -1250,9 +1284,7 @@
       return;
     }
     if (Math.random() < 0.006) {
-      const ev = pick(DATA.EVENTS);
-      s.marketEvent = { ...ev, daysLeft: ev.days };
-      engine.notify(ev.id === 'recession' || ev.id === 'shortage' ? '📉' : '📈', `${ev.name}: ${ev.text}`, ev.playerBoost || ev.mult > 1 ? 'success' : 'warn');
+      engine.triggerMarketEvent(pick(DATA.EVENTS).id);
     }
   };
 
@@ -1433,6 +1465,13 @@
     }
     if (!s.designProjects.length && active.length) {
       out.push({ id: 'next-gen', icon: '✨', severity: 'info', text: 'Nothing is in development — design the next generation before sales taper off.', view: 'design' });
+    }
+    if (s.marketEvent) {
+      out.push({ id: 'active-event-' + s.marketEvent.id, icon: '🌐', severity: 'info', text: s.marketEvent.name + ' is active — review pricing, stock, and component costs in Market Intelligence.', view: 'market' });
+    }
+    const compact = s.factories.find(f => (f.layout || 'balanced') === 'compact');
+    if (compact) {
+      out.push({ id: 'compact-' + compact.id, icon: '⚙️', severity: 'info', text: compact.name + ' uses a Compact layout — retool it for higher output when cash allows.', view: 'factories' });
     }
     const rank = { critical: 0, warn: 1, info: 2 };
     return out.sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 4);

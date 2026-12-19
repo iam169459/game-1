@@ -37,7 +37,7 @@ E.checkAchievements();
 assert.ok(E.state.achievements.first_design);
 assert.strictEqual(E.state.achievementPoints, 25);
 assert.strictEqual(E.state.money, cashBeforeBadge);
-assert.strictEqual(E.achievementProgress().length, 8);
+assert.strictEqual(E.achievementProgress().length, D.ACHIEVEMENTS.length);
 console.log('  ✔ Achievements unlock once and award points without changing cash');
 
 const oldSave = JSON.parse(E.exportSave().data);

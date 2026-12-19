@@ -50,7 +50,15 @@
     smartwatch: { coolBase: 0.25, name: 'Smartwatch', icon: '⌚', refPrice: 300, baseDemand: 2600, labor: 9, dispFactor: 0.5, weights: { processor: 0.2, display: 0.14, battery: 0.2, materials: 0.14, connectivity: 0.14 }, parts: ['processor', 'display', 'battery', 'materials', 'connectivity'] },
     smarttv: { coolBase: 0.3, name: 'Smart TV', icon: '📺', refPrice: 720, baseDemand: 1100, labor: 22, dispFactor: 6.5, weights: { processor: 0.2, display: 0.4, materials: 0.12, connectivity: 0.12 }, parts: ['processor', 'display', 'materials', 'connectivity'] },
     console: { coolBase: 0.2, name: 'Game Console', icon: '🎮', refPrice: 520, baseDemand: 1300, labor: 24, dispFactor: 0, weights: { processor: 0.38, ram: 0.14, storage: 0.12, materials: 0.14, connectivity: 0.1, cooling: 0.12 }, parts: ['processor', 'ram', 'storage', 'materials', 'connectivity', 'cooling'] },
-    earbuds: { coolBase: 0.25, name: 'Wireless Earbuds', icon: '🎧', refPrice: 160, baseDemand: 3800, labor: 6, dispFactor: 0, weights: { processor: 0.24, battery: 0.24, materials: 0.18, connectivity: 0.2 }, parts: ['processor', 'battery', 'materials', 'connectivity'] }
+    earbuds: { coolBase: 0.25, name: 'Wireless Earbuds', icon: '🎧', refPrice: 160, baseDemand: 3800, labor: 6, dispFactor: 0, weights: { processor: 0.24, battery: 0.24, materials: 0.18, connectivity: 0.2 }, parts: ['processor', 'battery', 'materials', 'connectivity'] },
+    vr: { coolBase: 0.22, name: 'VR Headset', icon: '🥽', refPrice: 650, baseDemand: 1800, labor: 20, dispFactor: 1.8, weights: { processor: 0.25, display: 0.22, battery: 0.18, materials: 0.15, connectivity: 0.2 }, parts: ['processor', 'display', 'battery', 'materials', 'connectivity'] },
+    drone: { coolBase: 0.18, name: 'Drone', icon: '🚁', refPrice: 480, baseDemand: 2200, labor: 16, dispFactor: 0, weights: { processor: 0.25, battery: 0.2, camera: 0.2, materials: 0.15, connectivity: 0.2 }, parts: ['processor', 'battery', 'camera', 'materials', 'connectivity'] }
+  };
+
+  DATA.FACTORY_LAYOUTS = {
+    compact: { name: 'Compact', unitsMult: 0.85, costMult: 0.85, upkeepMult: 0.9, description: 'Lower build cost and output' },
+    balanced: { name: 'Balanced', unitsMult: 1, costMult: 1, upkeepMult: 1, description: 'Standard production balance' },
+    automated: { name: 'Automated', unitsMult: 1.25, costMult: 1.35, upkeepMult: 1.2, description: 'Higher output and upkeep' }
   };
 
   DATA.PART_NAMES = {
@@ -226,7 +234,11 @@
     { id: 'team_20', name: 'Growing Team', icon: '👥', description: 'Reach 20 employees', points: 75, target: 20, progress: s => s.employees.length },
     { id: 'global_expansion', name: 'Global Footprint', icon: '🌍', description: 'Unlock all six regions', points: 100, target: 6, progress: s => s.regionsUnlocked.length },
     { id: 'revenue_million', name: 'Million Dollar Brand', icon: '💎', description: 'Earn $1M in lifetime revenue', points: 100, target: 1000000, progress: s => s.totals.revenue },
-    { id: 'tech_leader', name: 'Tech Leader', icon: '👑', description: 'Reach a $100M company valuation', points: 150, target: 100000000, progress: (s, E) => E.valuation() }
+    { id: 'tech_leader', name: 'Tech Leader', icon: '👑', description: 'Reach a $100M company valuation', points: 150, target: 100000000, progress: (s, E) => E.valuation() },
+    { id: 'first_sale', name: 'First Sale', icon: '🛒', description: 'Sell your first unit', points: 25, target: 1, progress: s => s.totals.unitsSold },
+    { id: 'factory_3', name: 'Industrial Empire', icon: '🏭', description: 'Operate three factories', points: 75, target: 3, progress: s => s.factories.length },
+    { id: 'research_5', name: 'Research Pioneer', icon: '🔬', description: 'Unlock five research projects', points: 75, target: 5, progress: s => s.research.unlocked.length },
+    { id: 'event_survivor', name: 'Market Survivor', icon: '🌐', description: 'Experience a market event', points: 50, target: 1, progress: s => s.totals.marketEvents || 0 }
   ];
 
   DATA.EVENTS = [
@@ -234,7 +246,11 @@
     { id: 'hype', name: 'Tech Hype Wave', text: 'Media frenzy lifts premium device demand.', mult: 1.3, days: 15, weight: 3 },
     { id: 'shortage', name: 'Component Shortage', text: 'Supplier prices spike for 30 days.', mult: 0.85, days: 30, weight: 2, componentCost: 1.25 },
     { id: 'recession', name: 'Economic Downturn', text: 'Consumers cut spending.', mult: 0.75, days: 30, weight: 2 },
-    { id: 'viral', name: 'Viral Review', text: 'A viral review boosts attention in your best segment.', mult: 1.0, days: 12, weight: 2, playerBoost: 25 }
+    { id: 'viral', name: 'Viral Review', text: 'A viral review boosts attention in your best segment.', mult: 1.0, days: 12, weight: 2, playerBoost: 25 },
+    { id: 'chip_boom', name: 'Chip Boom', text: 'Demand for advanced computing surges.', mult: 1.35, days: 18, weight: 2 },
+    { id: 'supply_boom', name: 'Supply Boom', text: 'Component prices fall across the market.', mult: 1.1, days: 20, weight: 2, componentCost: 0.85 },
+    { id: 'trade_war', name: 'Trade War', text: 'Tariffs reduce demand in export markets.', mult: 0.8, days: 25, weight: 1 },
+    { id: 'creator_wave', name: 'Creator Wave', text: 'Content creators drive a sales spike.', mult: 1.0, days: 14, weight: 2, playerBoost: 35 }
   ];
 
   window.DT_DATA = DATA;

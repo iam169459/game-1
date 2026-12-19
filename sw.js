@@ -1,9 +1,10 @@
-const CACHE = 'arcade-shell-v2';
+const CACHE = 'arcade-shell-v3';
 const ASSETS = [
   '/index.html', '/style.css', '/theme.js', '/favicon.svg', '/manifest.webmanifest',
-  '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/pwa.js',
+  '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/pwa.js', '/error-monitor.js',
   '/games/snake.html', '/games/tetris.html', '/games/2048.html', '/games/breakout.html',
   '/games/mining-tycoon.html', '/games/mining.css', '/games/device-tycoon.html', '/games/leaderboard.js',
+  '/games/arcade.js', '/games/arcade.css',
   '/games/dt/data.js', '/games/dt/engine.js', '/games/dt/viewer.js', '/games/dt/ui.js',
   '/games/dt/three-d.js', '/games/dt/studio.css', '/games/dt/supabase-client.js',
   '/games/dt/cloud.js', '/games/dt/onboarding.js', '/games/dt/accessibility.js',
@@ -12,6 +13,10 @@ const ASSETS = [
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {

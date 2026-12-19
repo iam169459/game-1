@@ -8,10 +8,10 @@ A small collection of browser games — pure HTML/CSS/JS, no build step, no depe
 - **Tetris** — arrows to move/rotate, space to pause
 - **2048** — arrow keys or swipe
 - **Breakout** — mouse or arrow keys
-- **Device Tycoon** — full tech-company simulation with native Canvas and CSS 3D previews, animated factory floors, custom chips and operating systems, production lines, hiring and promotions, research, marketing, global expansion, and evolving AI rivals. Includes guided onboarding, eight achievement badges, generation bonuses, Expert difficulty, draft/live/archived products, portable saves, accessible 3D controls, community seasons and design challenges, and installable offline support.
+- **Device Tycoon** — full tech-company simulation with native Canvas and CSS 3D previews, animated factory floors, ten device categories (including VR headsets and drones), custom chips and operating systems, production lines, selectable factory layouts, hiring and promotions, research, marketing, market events, global expansion, and evolving AI rivals. Includes guided onboarding, twelve achievement badges, generation bonuses, Expert difficulty, draft/live/archived products, portable saves, accessible 3D controls, community seasons and design challenges, and installable offline support.
 - **Mining Tycoon** — idle tycoon, autosaves
 
-Scores persist locally via `localStorage`, and the four arcade games (Snake, Tetris, 2048, Breakout) have a global leaderboard.
+Arcade games include UTC daily challenges, persistent achievements, sound/music toggles, and touch/swipe controls. Scores persist locally via `localStorage`, and the four arcade games (Snake, Tetris, 2048, Breakout) have a global leaderboard.
 
 ## Expansion highlights
 
@@ -19,8 +19,9 @@ Scores persist locally via `localStorage`, and the four arcade games (Snake, Tet
 - Reduced-motion and high-contrast modes, keyboard 3D controls, and skip links
 - Achievement points, company milestones, product-generation bonuses, and Expert mode
 - Community valuation seasons, design challenges, and browser-local friend filters
-- Installable PWA with static asset offline caching; API and cloud traffic stay online-only
-- Headless Chromium smoke tests with optional screenshot capture
+- Installable PWA with static asset offline caching, update checks, and online-only API/cloud traffic
+- Privacy-safe local browser error diagnostics in Device Tycoon settings
+- Headless Chromium smoke tests for every page, with optional screenshot capture and GitHub Actions coverage
 
 ## Further ideas
 
