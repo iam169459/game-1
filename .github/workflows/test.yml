@@ -21,10 +21,8 @@ jobs:
       - run: npm ci
       - run: node --check worker/worker.js
       - run: npm test
-      - name: Install Chromium for browser smoke tests
-        run: npx --yes playwright@1.51.1 install --with-deps chromium
       - name: Browser smoke tests
         run: |
-          export BROWSER_BIN="$(find "$HOME/.cache/ms-playwright" -type f -path '*/chrome-linux/chrome' | head -n 1)"
+          export BROWSER_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
           test -n "$BROWSER_BIN"
           npm run test:browser
