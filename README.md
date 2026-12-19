@@ -8,7 +8,7 @@ A small collection of browser games — pure HTML/CSS/JS, no build step, no depe
 - **Tetris** — arrows to move/rotate, space to pause
 - **2048** — arrow keys or swipe
 - **Breakout** — mouse or arrow keys
-- **Device Tycoon** — full tech-company simulation: design devices from 8 categories, develop your own processors and operating systems, build factories with production lines, hire staff across 7 roles, research a 31-node tech tree, launch marketing campaigns, expand into 6 world regions, and compete against 5 evolving AI companies. Autosave + 3 manual save slots, dark/light themes, 1×/2×/4× speed.
+- **Device Tycoon** — full tech-company simulation: design devices from 8 categories, develop your own processors and operating systems, build factories with production lines, hire staff across 7 roles, research a 31-node tech tree, launch marketing campaigns, expand into 6 world regions, and compete against 5 evolving AI companies. Includes a drag-to-rotate 3D device preview (Design Studio, product specs and a dedicated 3D view) and an animated isometric 3D factory floor per factory. Autosave + 3 manual save slots, dark/light themes, 1×/2×/4× speed.
 - **Mining Tycoon** — idle tycoon, autosaves
 
 Scores persist locally via `localStorage`, and the four arcade games (Snake, Tetris, 2048, Breakout) have a global leaderboard.

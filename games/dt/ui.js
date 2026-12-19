@@ -241,7 +241,26 @@
       UI.updateDesignPreview();
     } else if (UI.currentView === 'cloud') {
       if (window.DT_CLOUD) window.DT_CLOUD.afterRender();
+    } else if (UI.currentView === 'factories') {
+      if (window.DT_3D) UI.mountFactoryFloors();
     }
+  };
+
+  UI.mountFactoryFloors = function () {
+    const s = E.state;
+    s.factories.forEach(f => {
+      const cv = document.getElementById('dt3d-floor-' + f.id);
+      if (!cv) return;
+      const active = f.jobs[0];
+      const design = active ? s.designs.find(d => d.id === active.designId) : null;
+      window.DT_3D.mountFactory('floor-' + f.id, cv, f, {
+        paused: s.time.paused,
+        speed: s.time.speed,
+        jobs: f.jobs.slice(0, f.lines).map(j => j.done < j.qty),
+        jobLabel: active ? `${design ? design.name : '?'} ${Math.round(active.done / active.qty * 100)}%` : 'idle',
+        doneLast: Math.min(6, Math.floor(f.jobs.reduce((a, j) => a + (j.done || 0), 0) / 400))
+      });
+    });
   };
 
   UI.marketTab = 'smartphone';
@@ -320,7 +339,7 @@
           <span>⚡ Perf ${d.perf}</span><span>🛡️ Quality ${d.quality}</span><span>✨ Appeal ${d.appeal}</span><span>💎 Value ${value}</span>
         </div>
         <div class="dt-specs"><span>🧾 Cost ${fmtM(cost || 0)}</span><span>🏷️ Suggested ${fmtM(Math.round(t.refPrice * (0.45 + value / 100 * 1.15) * seg.fairMult))}</span></div>
-        <div class="dt-actions">${launched ? '<span class="dt-muted dt-small">On sale</span>' : `<button class="dt-btn dt-btn-primary" onclick="DT_UI.launchModal('${d.id}')">🚀 Launch</button>`}<button class="dt-btn" onclick="DT_UI.specModal('${d.id}')">Specs</button></div>
+        <div class="dt-actions">${launched ? '<span class="dt-muted dt-small">On sale</span>' : `<button class="dt-btn dt-btn-primary" onclick="DT_UI.launchModal('${d.id}')">🚀 Launch</button>`}<button class="dt-btn" onclick="DT_UI.view3DModal('${d.id}')">🧊 3D</button><button class="dt-btn" onclick="DT_UI.specModal('${d.id}')">Specs</button></div>
       </div>`;
     }).join('');
     return `
@@ -371,6 +390,7 @@
       return c ? `<tr><td>${D.PART_NAMES[part]}</td><td>${esc(c.name)}</td><td>P${c.perf} Q${c.quality} A${c.appeal}</td></tr>` : '';
     }).join('');
     UI.modal(d.name + ' — specifications', `
+      <div id="dt3d-spec"></div>
       <div class="dt-specs">
         <span>📦 ${t.name} · Gen ${d.generation || 1}</span>
         <span>🎯 ${seg.name} segment</span>
@@ -386,6 +406,27 @@
       </div>
       <table class="dt-table"><thead><tr><th>Part</th><th>Component</th><th>Rating</th></tr></thead><tbody>${compRows}</tbody></table>`,
       [{ label: 'Close' }]);
+    if (window.DT_3D) window.DT_3D.mountDevice('spec-preview', $('dt3d-spec'), { type: d.type, appearance: d.appearance, colors: d.colors });
+  };
+
+  UI.view3DModal = function (designId) {
+    const s = E.state;
+    const d = s.designs.find(x => x.id === designId);
+    if (!d) return;
+    const t = D.DEVICE_TYPES[d.type];
+    const ap = d.appearance ? (D.APPEARANCES.find(a => a.id === d.appearance) || {}).name : null;
+    const colorBtns = (d.colors && d.colors.length ? d.colors : ['Midnight Black']).map((c, i) =>
+      `<button class="dt-btn${i === 0 ? ' dt-btn-primary' : ''}" onclick="DT_UI.set3DColor('${esc(c)}')">${esc(c)}</button>`).join('');
+    UI.modal(t.icon + ' ' + d.name + ' — 3D view', `
+      <div id="dt3d-modal"></div>
+      <p class="dt-muted dt-small">${t.name} · ${ap || 'Classic'} design · drag the model to rotate it</p>
+      <div class="dt-actions">${colorBtns}</div>`,
+      [{ label: 'Close' }]);
+    if (window.DT_3D) window.DT_3D.mountDevice('modal-3d', $('dt3d-modal'), { type: d.type, appearance: d.appearance, colors: d.colors && d.colors.length ? d.colors : ['Midnight Black'] });
+  };
+
+  UI.set3DColor = function (color) {
+    if (window.DT_3D) window.DT_3D.recolor('modal-3d', color);
   };
 
   UI.priceModal = function (productId) {
@@ -525,7 +566,11 @@
     const el = $('dt-design-preview');
     if (!el) return;
     const { stats, cost } = UI.designStats();
-    if (!stats) { el.innerHTML = '<p class="dt-muted">Pick components…</p>'; return; }
+    if (!stats) {
+      el.innerHTML = '<p class="dt-muted">Pick components…</p><div id="dt3d-design"></div>';
+      if (window.DT_3D) window.DT_3D.mountDevice('design-preview', $('dt3d-design'), { type: UI.designState.type, appearance: UI.designState.appearance, colors: UI.designState.colors });
+      return;
+    }
     const value = E.designValue({ ...stats });
     const t = D.DEVICE_TYPES[UI.designState.type];
     const segCfg = D.SEGMENTS[UI.designState.segment] || D.SEGMENTS.mid;
@@ -534,6 +579,7 @@
     const days = clamp(Math.round(budget / 5000), 5, 40);
     const polish = clamp(Math.round(budget / 20000), 0, 10);
     el.innerHTML = `
+      <div id="dt3d-design"></div>
       <div class="dt-specs dt-specs-big">
         <span>⚡ Perf <strong>${stats.perf}</strong></span>
         <span>🛡️ Quality <strong>${stats.quality}</strong></span>
@@ -554,6 +600,7 @@
       ${stats.throttle > 0 ? `<p class="dt-muted dt-small" style="color:#ff8787">🌡️ Thermal throttling: −${stats.throttle} perf / −${Math.round(stats.throttle * 0.4)} quality — this chip runs too hot for this device's cooling. Improve the cooling component or pick a cooler chip.</p>` : ''}
       ${stats.osMismatch ? '<p class="dt-muted dt-small" style="color:#ff8787">💽 OS mismatch: this OS does not support this device type — quality −10, appeal −8. Pick a compatible OS or extend its compatibility with an update.</p>' : ''}
       ${bar(value, value > 70 ? '#69db7c' : value > 45 ? '#ffd43b' : '#ff6b6b')}`;
+    if (window.DT_3D) window.DT_3D.mountDevice('design-preview', $('dt3d-design'), { type: UI.designState.type, appearance: UI.designState.appearance, colors: UI.designState.colors });
   };
 
   UI.startDesign = function () {
@@ -793,6 +840,7 @@
       const repCost = Math.max(10000, Math.round((1 - f.efficiency) * 100000 * region.factoryCostMult));
       const qcCost = Math.round(60000 * ((f.qc || 0) + 1) * region.factoryCostMult);
       return `<div class="dt-card">
+        <canvas class="dt3d-floor" id="dt3d-floor-${f.id}"></canvas>
         <div class="dt-row"><div><strong>🏭 ${esc(f.name)}</strong><div class="dt-muted dt-small">${esc(region.name)} · ${f.lines} lines · ${f.unitsPerLine} u/line · efficiency ${Math.round(f.efficiency * 100)}% · defect ${(E.defectRate(f) * 100).toFixed(1)}% · QC level ${f.qc || 0}/3 · upkeep ${fmtM(f.upkeep)}/mo</div></div>
         <button class="dt-btn" onclick="DT_UI.addLine('${f.id}')">+ Line (${fmtM(60000 * region.factoryCostMult)})</button></div>
         <div class="dt-specs"><span>👷 Workers ${workers.length} (need ${f.lines * 4}+)</span><span>📦 Jobs ${f.jobs.length}/${f.lines}</span></div>
