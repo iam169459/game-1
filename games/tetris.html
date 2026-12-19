@@ -11,7 +11,8 @@
 </head>
 <body data-leaderboard="tetris">
   <div class="game-shell">
-    <h1>🧱 Tetris <a href="../index.html">← Arcade</a></h1>
+    <div class="game-toolbar"><a class="game-back" href="../index.html">← Arcade</a><button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle color theme">◐</button></div>
+    <h1>🧱 Tetris</h1>
     <div class="statusbar">
       <span>Score: <strong id="score">0</strong></span>
       <span>Lines: <strong id="lines">0</strong></span>
@@ -174,5 +175,6 @@ pos = {x: 3, y: 0};
 draw();
 </script>
   <script src="leaderboard.js"></script>
+  <script src="../theme.js"></script>
 </body>
 </html>
