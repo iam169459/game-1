@@ -17,6 +17,7 @@ const url = new URL(endpoint);
 url.searchParams.set('mode', 'backup');
 let stopping = false;
 let failures = 0;
+let lastStatusLog = 0;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -44,7 +45,11 @@ async function runOnce() {
     if (errors) {
       process.stderr.write(`[device-tycoon-worker] ${errors} company processing error(s)\n`);
     }
-    process.stdout.write(`[device-tycoon-worker] scanned=${scanned} processedDays=${processed} backups=${payload.backups?.created ?? 0}\n`);
+    const backups = Number(payload.backups?.created) || 0;
+    if (Date.now() - lastStatusLog >= 60000 || errors > 0 || backups > 0) {
+      lastStatusLog = Date.now();
+      process.stdout.write(`[device-tycoon-worker] scanned=${scanned} processedDays=${processed} backups=${backups}\n`);
+    }
     return processed > 0 ? busyInterval : idleInterval;
   } finally {
     clearTimeout(timeout);
