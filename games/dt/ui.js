@@ -1358,6 +1358,10 @@
     UI.render(true);
   };
   UI.toggleTheme = function () {
+    if (window.DT_THEME && window.DT_THEME.toggle) {
+      window.DT_THEME.toggle();
+      return;
+    }
     document.body.classList.toggle('dt-light');
     localStorage.setItem('dtc-theme', document.body.classList.contains('dt-light') ? 'light' : 'dark');
     UI.render(true);
@@ -1425,7 +1429,8 @@
 
   UI.init = function () {
     const theme = localStorage.getItem('dtc-theme');
-    if (theme === 'light') document.body.classList.add('dt-light');
+    if (window.DT_THEME && window.DT_THEME.apply) window.DT_THEME.apply(theme === 'light' ? 'light' : 'dark');
+    else document.body.classList.toggle('dt-light', theme === 'light');
     E.on('notify', n => UI.toast(n.icon, n.text, n.kind));
     E.on('tick', () => UI.render(false));
     E.on('month', () => UI.render(true));

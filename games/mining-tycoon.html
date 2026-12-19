@@ -9,100 +9,28 @@
   <title>Mining Tycoon</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="../style.css" />
-  <style>
-    .tycoon-wrap { max-width: 720px; width: 100%; }
-    .stats { display: flex; justify-content: center; gap: 1.5rem; margin: 0.5rem 0; font-weight: 700; }
-    .stats small { color: var(--muted); font-weight: 400; }
-    .mine-zone {
-      width: 100%;
-      max-width: 480px;
-      margin: 0.75rem auto;
-      padding: 2rem 1rem;
-      font-size: 1.3rem;
-      font-weight: 700;
-      border: none;
-      border-radius: 14px;
-      background: linear-gradient(160deg, #4a3b2a, #2c2318);
-      color: #ffd9a0;
-      cursor: pointer;
-    }
-    .mine-zone:active { transform: scale(0.98); }
-    .depth-bar {
-      max-width: 480px;
-      margin: 0 auto 1rem;
-      height: 10px;
-      border-radius: 6px;
-      background: #262b47;
-      overflow: hidden;
-    }
-    .depth-bar > div {
-      height: 100%;
-      background: linear-gradient(90deg, #ffa94d, #ff6b6b);
-      width: 0%;
-      transition: width 0.3s ease;
-    }
-    .shop { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.6rem; }
-    .item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.75rem;
-      background: var(--panel);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 10px;
-      padding: 0.7rem 0.9rem;
-    }
-    .item .info h3 { font-size: 0.95rem; }
-    .item .info p { color: var(--muted); font-size: 0.78rem; }
-    .item button {
-      background: var(--accent);
-      color: white;
-      border: none;
-      border-radius: 8px;
-      padding: 0.45rem 0.8rem;
-      font-size: 0.85rem;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .item button:disabled { opacity: 0.4; cursor: not-allowed; }
-    .item .count { color: var(--muted); font-size: 0.8rem; min-width: 2.4rem; text-align: right; }
-    .sell-bar {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 0.75rem;
-      margin: 0.5rem 0;
-    }
-    .toast {
-      position: fixed;
-      pointer-events: none;
-      font-weight: 700;
-      color: #8ef0a4;
-      animation: rise 0.9s ease-out forwards;
-      z-index: 5;
-    }
-    @keyframes rise { to { transform: translateY(-60px); opacity: 0; } }
-  </style>
+  <link rel="stylesheet" href="mining.css" />
 </head>
 <body>
   <div class="game-shell tycoon-wrap">
-    <h1>⛏️ Mining Tycoon <a href="../index.html">← Arcade</a></h1>
+    <div class="game-toolbar"><a class="game-back" href="../index.html">← Arcade</a><button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle color theme">◐</button></div>
+    <h1>⛏️ Mining Tycoon</h1>
     <div class="stats">
       <span>💰 <span id="money">$0</span></span>
       <span>🪨 <span id="ore">0</span> <small>ore</small></span>
-      <span id="depth-label" style="color:var(--muted);font-weight:400;">Depth 1 — Dirt</span>
+      <span class="depth-label" id="depth-label">Depth 1 — Dirt</span>
     </div>
     <div class="depth-bar"><div id="depth-fill"></div></div>
     <div class="sell-bar">
       <button class="primary" id="sell">Sell all ore</button>
-      <span style="color:var(--muted);font-size:0.85rem;" id="ore-value">$0.00 per ore</span>
+      <span class="ore-value" id="ore-value">$0.00 per ore</span>
     </div>
     <button class="mine-zone" id="mine">⛏️ MINE!</button>
     <div class="shop" id="shop"></div>
-    <p style="color: var(--muted); font-size: 0.8rem; margin-top: 1rem;">
+    <p class="game-note">
       Dig for ore, sell it, hire miners to automate, and dig deeper for richer ore.
       Progress saves automatically.
-      <button id="reset" style="background:none;border:none;color:#ff6b6b;cursor:pointer;font-size:0.8rem;text-decoration:underline;">Reset save</button>
+      <button class="reset-button" id="reset">Reset save</button>
     </p>
   </div>
 
@@ -218,7 +146,7 @@ function renderShop() {
   shopEl.innerHTML = '';
   const section = (title, items, map, kind) => {
     const h = document.createElement('h3');
-    h.style.cssText = 'grid-column:1/-1;color:var(--muted);font-size:0.8rem;text-transform:uppercase;letter-spacing:0.08em;margin-top:0.5rem;';
+    h.className = 'shop-heading';
     h.textContent = title;
     shopEl.appendChild(h);
     items.forEach(item => {
@@ -318,6 +246,7 @@ load();
 renderShop();
 update();
 </script>
+  <script src="../theme.js"></script>
   <script src="/games/dt/accessibility.js"></script>
   <script src="/pwa.js"></script>
 </body>

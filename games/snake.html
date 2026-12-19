@@ -12,7 +12,8 @@
 </head>
 <body data-leaderboard="snake">
   <div class="game-shell">
-    <h1>🐍 Snake <a href="../index.html">← Arcade</a></h1>
+    <div class="game-toolbar"><a class="game-back" href="../index.html">← Arcade</a><button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle color theme">◐</button></div>
+    <h1>🐍 Snake</h1>
     <div class="statusbar">
       <span>Score: <strong id="score">0</strong></span>
       <span>Best: <strong id="best">0</strong></span>
@@ -155,6 +156,7 @@ reset();
 draw();
 </script>
   <script src="leaderboard.js"></script>
+  <script src="../theme.js"></script>
   <script src="/games/dt/accessibility.js"></script>
   <script src="/pwa.js"></script>
 </body>
